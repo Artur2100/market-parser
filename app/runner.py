@@ -8,6 +8,7 @@ from app.scoring import estimate_margin, score_product
 from app.sources.wildberries import WildberriesSource
 from app.sources.ozon import OzonSource
 from app.storage import save_results
+from app.telegram import send_product_alerts
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("market-parser")
@@ -78,6 +79,7 @@ def main():
     out = settings["output"]
     path = save_results(products, out["directory"], out["csv_file"], out["summary_file"], errors)
     log.info("Готово: %s карточек сохранено в %s; ошибок источников: %s", len(products), path, len(errors))
+    send_product_alerts(products)
 
 
 if __name__ == "__main__":
