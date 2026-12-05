@@ -10,17 +10,11 @@ def send_product_alerts(products: list[Product], min_score: float = 25, limit: i
     token = os.getenv("TELEGRAM_BOT_TOKEN")
     chat_id = os.getenv("TELEGRAM_CHAT_ID")
     if not token or not chat_id:
-        log.info("Telegram не настроен: добавьте TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID в GitHub Actions secrets.")
+        log.info("Telegram не настроен: проверьте TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID в GitHub Actions secrets.")
         return 0
 
-    # Отправляем только товары с подтверждённой положительной оценочной маржой.
-    candidates = [
-        p for p in products
-        if p.score >= min_score
-        and p.estimated_margin_rub is not None
-        and p.estimated_margin_rub > 0
-        and p.url
-    ][:limit]
+    # Это подборка конкурентных карточек по сигналам спроса, а не расчёт прибыли.
+    candidates = [p for p in products if p.score >= min_score and p.url][:limit]
 
     sent = 0
     endpoint = f"https://api.telegram.org/bot{token}/sendMessage"
