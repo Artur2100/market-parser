@@ -1,0 +1,33 @@
+marketplaces:
+  wildberries: true
+  ozon: true
+
+search:
+  max_queries: 40
+  request_timeout_seconds: 20
+  delay_between_requests_seconds: 2
+  user_agent: "Mozilla/5.0 (compatible; MarketParser/1.0; +https://github.com/)"
+
+filters:
+  excluded_terms:
+    - тройчатка
+    - крапива
+    - чага
+    - осина
+    - ромашка
+    - пижма
+    - исландский мох
+  min_price_rub: 50
+  max_price_rub: 100000
+
+ranking:
+  # Весовые коэффициенты рейтинга интересности, не вероятность продаж.
+  price_signal_weight: 0.10
+  reviews_signal_weight: 0.45
+  rating_signal_weight: 0.15
+  margin_signal_weight: 0.30
+
+output:
+  directory: data
+  csv_file: products.csv
+  summary_file: run_summary.json
