@@ -1,0 +1,27 @@
+# Add marketplace SKU IDs from your seller cards.
+# Leave sku empty until the exact numeric ID is confirmed; no guessed IDs.
+products:
+  - key: nettle
+    name: "Крапива"
+    wildberries_sku: ""
+    ozon_sku: ""
+  - key: triad
+    name: "Тройчатка"
+    wildberries_sku: ""
+    ozon_sku: ""
+  - key: aspen_bark
+    name: "Кора осины молотая"
+    wildberries_sku: ""
+    ozon_sku: ""
+  - key: tansy
+    name: "Пижма"
+    wildberries_sku: ""
+    ozon_sku: ""
+  - key: birch_chaga
+    name: "Чага берёзовая"
+    wildberries_sku: ""
+    ozon_sku: ""
+  - key: milk_thistle
+    name: "Расторопша"
+    wildberries_sku: ""
+    ozon_sku: ""
