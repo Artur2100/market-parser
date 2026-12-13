@@ -82,7 +82,10 @@ def test_read_only_api_returns_products_status_and_saved_reports(monkeypatch):
     client, engine = _client_with_database()
     headers = {"Authorization": "Bearer test-secret"}
 
-    assert client.get("/api/v1/status", headers=headers).json()["snapshots"] == 1
+    status = client.get("/api/v1/status", headers=headers).json()
+    assert status["snapshots"] == 1
+    assert status["market_datasets"] == 2
+    assert status["last_market_scan_at"] is not None
     metrics = client.get("/api/v1/metrics?product_key=triad", headers=headers).json()
     assert len(metrics) == 1 and metrics[0]["metrics"]["sales"] == 10
     products = client.get("/api/v1/products", headers=headers).json()
