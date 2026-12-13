@@ -4,7 +4,6 @@ Run only by explicit manual workflow dispatch. Makes one WB full report and one
 Ozon full report for Тройчатка after a quota preflight; never loops through the catalog.
 """
 import json
-from datetime import date, timedelta
 from pathlib import Path
 
 import yaml
@@ -27,10 +26,8 @@ def main():
     if remaining < 3:
         raise SystemExit(f"Insufficient quota for safe probe: remaining={remaining}, required>=3")
 
-    end = date.today()
-    start = end - timedelta(days=30)
     results = {}
-    wb = client.sku_report("wildberries", product["wildberries_sku"], "full", d1=start, d2=end)
+    wb = client.sku_report("wildberries", product["wildberries_sku"], "full")
     results["wildberries"] = {
         "sku": product["wildberries_sku"],
         "report": "full",
