@@ -1,29 +1,40 @@
-# Product IDs extracted from the brand website repository:
-# WB IDs are taken from the numeric catalog path in each Wildberries URL.
-# Ozon links in content/products.json are short links; numeric product IDs
-# could not be resolved from the current source, so they remain blank.
+# Product catalog for «Алтайский уезд».
+# Marketplace URLs are retained as source links.
+# WB SKU is the numeric catalog ID from the product URL.
+# Ozon SKU is left empty until the short link can be resolved to a numeric ID.
 products:
   - key: nettle
     name: "Крапива"
     wildberries_sku: "1902946232"
+    wildberries_url: "https://www.wildberries.ru/catalog/1902946232/detail.aspx?size=3314970274"
     ozon_sku: ""
+    ozon_url: "https://ozon.ru/t/hi4CmtY"
+    weight_g: 50
   - key: triad
     name: "Тройчатка"
     wildberries_sku: "1899518734"
+    wildberries_url: "https://www.wildberries.ru/catalog/1899518734/detail.aspx?size=3309487152"
     ozon_sku: ""
+    ozon_url: "https://ozon.ru/t/EIrjkJM"
+    weight_g: 50
   - key: aspen_bark
     name: "Кора осины молотая"
     wildberries_sku: "1908571731"
+    wildberries_url: "https://www.wildberries.ru/catalog/1908571731/detail.aspx?size=3324357033"
     ozon_sku: ""
+    ozon_url: "https://ozon.ru/t/D4Zgx9P"
+    weight_g: 100
   - key: tansy
     name: "Пижма"
     wildberries_sku: "1908340371"
+    wildberries_url: "https://www.wildberries.ru/catalog/1908340371/detail.aspx?size=3323916417"
     ozon_sku: ""
+    ozon_url: "https://ozon.ru/t/hi4CKJ6"
+    weight_g: 100
   - key: birch_chaga
     name: "Чага берёзовая"
     wildberries_sku: "1908887586"
+    wildberries_url: "https://www.wildberries.ru/catalog/1908887586/detail.aspx?size=3324922241"
     ozon_sku: ""
-  - key: milk_thistle
-    name: "Расторопша"
-    wildberries_sku: ""
-    ozon_sku: ""
+    ozon_url: "https://ozon.ru/t/7GnkLVI"
+    weight_g: 100
