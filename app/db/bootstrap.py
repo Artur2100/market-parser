@@ -40,7 +40,7 @@ def bootstrap_database(
 
     alembic_cfg = Config(str(ROOT / "alembic.ini"))
     # Alembic's ConfigParser treats percent signs as interpolation markers.
-    alembic_cfg.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
+    alembic_cfg.attributes["database_url"] = url
     command.upgrade(alembic_cfg, "head")
 
     engine = create_engine(url, pool_pre_ping=True)
