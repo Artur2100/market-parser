@@ -16,7 +16,8 @@ COMMANDS = {
         "Команды: /status — состояние базы; /products — отслеживаемые SKU; "
         "/agents — роли; /reports — последние отчёты; /competitors — конкуренты; "
         "/opportunities — Product Hunter; /run_agents — сформировать отчёты агентов; "
-        "/scan_wb и /scan_ozon — ручной скан одной категории (по одному запросу MPSTATS)."
+        "/scan_wb и /scan_ozon — ручной скан одной категории; "
+        "/ingest_wb <product_key> и /ingest_ozon <product_key> — загрузка одного SKU-отчёта с проверкой квоты."
     ),
 }
 
@@ -125,6 +126,24 @@ def handle_command(update: dict[str, Any], owner_chat_id: int | str, *, engine_f
         from app.db.database import make_engine
         engine_factory = make_engine
     from sqlalchemy.orm import Session
+    if command in {"/ingest_wb", "/ingest_ozon"}:
+        if len(parts) < 2:
+            return int(chat_id), "Укажи product_key. Список: nettle, triad, aspen_bark, tansy, birch_chaga."
+        from app.mpstats.ingest import run_ingestion
+        marketplace = "wildberries" if command == "/ingest_wb" else "ozon"
+        try:
+            result = run_ingestion(
+                product_key=parts[1].strip().lower(),
+                marketplace=marketplace,
+                execute=True,
+            )
+            return int(chat_id), (
+                f"Отчёт {marketplace.upper()} сохранён: {result['product_name']}. "
+                f"Метрики: {', '.join(sorted(result['metrics']))}."
+            )
+        except Exception as exc:
+            log.error("SKU ingestion завершился ошибкой типа %s", type(exc).__name__)
+            return int(chat_id), "Отчёт не загружен. Проверь SKU, доступ тарифа и остаток квоты в журнале сервиса."
     if command == "/run_agents":
         from app.agents.engine import run_enabled_agents
         engine = engine_factory()
