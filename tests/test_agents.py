@@ -66,6 +66,17 @@ def test_specialists_only_analyze_fields_supported_by_snapshots():
         assert seo["recommendations"] == []
 
 
+def test_chief_analyst_summarizes_specialist_reports_after_orchestration():
+    engine, session = _session_with_snapshot()
+    with session:
+        reports = run_enabled_agents(session, product_key="triad")
+        chief = reports[-1]
+        assert chief.agent_id == "chief_analyst"
+        assert chief.evidence["status"] == "evidence_available"
+        assert chief.evidence["analysis"]["metrics_summary"]["specialist_report_count"] == 11
+        assert "Собрано отчётов специалистов: 11." in chief.body
+
+
 def test_agents_store_analysis_and_run_all_enabled_roles():
     engine, session = _session_with_snapshot()
     with session:
