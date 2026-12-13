@@ -1,11 +1,11 @@
 """Explicit, single-SKU MPSTATS ingestion command.
 
 Dry-run is the default. A live API request requires --execute and is limited
-to one selected product, one marketplace, and the full report.
+to one selected product, one marketplace, and the full report. Full-report
+period boundaries are left unknown unless MPSTATS explicitly returns them.
 """
 import argparse
 import json
-from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -45,20 +45,13 @@ def run_ingestion(*, product_key: str, marketplace: str, execute: bool = False) 
             client = MPStatsClient()
             run = start_ingestion_run(session)
             session.commit()
-            start = date.today() - timedelta(days=30)
             try:
-                if market == "wildberries":
-                    payload = client.sku_report(
-                        market, product.sku, "full", d1=start, d2=date.today()
-                    )
-                    period_start, period_end = start, date.today()
-                else:
-                    payload = client.sku_report(market, product.sku, "full")
-                    period_start = period_end = None
+                payload = client.sku_report(market, product.sku, "full")
                 snapshot = persist_report(
                     session, product_id=product.id, marketplace=market,
                     report_name="full", payload=payload,
-                    period_start=period_start, period_end=period_end,
+                    # The full response has no explicit period boundaries.
+                    period_start=None, period_end=None,
                 )
                 normalized_count = snapshot.payload["normalized"]["record_count"]
                 finish_ingestion_run(
@@ -70,6 +63,7 @@ def run_ingestion(*, product_key: str, marketplace: str, execute: bool = False) 
                     "snapshot_id": snapshot.id,
                     "records_received": normalized_count,
                     "ingestion_run_id": run.id,
+                    "metrics": snapshot.payload["normalized"]["metrics"],
                 }
             except Exception as exc:
                 session.rollback()
