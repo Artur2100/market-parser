@@ -119,6 +119,8 @@ def run_category_scan(*, marketplace: str, execute: bool = False,
         ],
     }
 
+    from app.db.bootstrap import bootstrap_database
+    bootstrap_database()
     engine = make_engine()
     try:
         with Session(engine) as session:
