@@ -1,6 +1,7 @@
 """Competitor intelligence and product opportunity ranking from MPSTATS category rows."""
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from statistics import mean
 
@@ -21,12 +22,22 @@ def _identity(row: dict) -> str:
     return str(seller or brand or "Не указан").strip()
 
 
+def _normalized_identity(value: str) -> str:
+    value = value.casefold().replace("ё", "е")
+    return re.sub(r"[^a-zа-я0-9]+", "", value)
+
+
+def _own_identities(names: set[str] | None) -> set[str]:
+    return {_normalized_identity(name) for name in (names or set()) if name.strip()}
+
+
 def summarize_competitors(rows: list[dict], own_seller_names: set[str] | None = None) -> dict:
     """Aggregate competitor rows; own seller names are excluded from competitor totals."""
-    own = {name.casefold().strip() for name in (own_seller_names or set())}
+    own = _own_identities(own_seller_names)
     groups = defaultdict(lambda: {"items": 0, "sales": 0.0, "revenue": 0.0, "prices": []})
     total_sales = total_revenue = 0.0
     own_sales = own_revenue = 0.0
+    own_rows = 0
     for row in rows:
         sales = _number(row, "sales", "orders") or 0.0
         revenue = _number(row, "revenue", "turnover") or 0.0
@@ -34,7 +45,8 @@ def summarize_competitors(rows: list[dict], own_seller_names: set[str] | None = 
         seller = _identity(row)
         total_sales += sales
         total_revenue += revenue
-        if seller.casefold() in own:
+        if _normalized_identity(seller) in own:
+            own_rows += 1
             own_sales += sales
             own_revenue += revenue
             continue
@@ -59,6 +71,7 @@ def summarize_competitors(rows: list[dict], own_seller_names: set[str] | None = 
     return {
         "status": "evidence_available" if rows else "insufficient_data",
         "products_analyzed": len(rows),
+        "own_products_in_sample": own_rows,
         "market_sales": round(total_sales, 2),
         "market_revenue": round(total_revenue, 2),
         "own_sales": round(own_sales, 2),
@@ -71,15 +84,23 @@ def summarize_competitors(rows: list[dict], own_seller_names: set[str] | None = 
 def discover_product_opportunities(
     rows: list[dict], *, tracked_skus: set[str], own_seller_names: set[str] | None = None,
     cost_by_sku: dict[str, dict] | None = None,
+    excluded_keywords: set[str] | None = None,
 ) -> list[dict]:
     """Rank untracked category products; never infer margin without complete costs."""
     tracked = {str(sku) for sku in tracked_skus}
-    own = {name.casefold().strip() for name in (own_seller_names or set())}
+    own = _own_identities(own_seller_names)
+    excluded = [word.casefold().replace("ё", "е").strip() for word in (excluded_keywords or set()) if word.strip()]
     costs = cost_by_sku or {}
     candidates = []
     for row in rows:
         sku = str(row.get("id") or row.get("sku") or "")
-        if not sku or sku in tracked or _identity(row).casefold() in own:
+        name = str(row.get("name") or "Без названия")
+        normalized_name = name.casefold().replace("ё", "е")
+        if (
+            not sku or sku in tracked
+            or _normalized_identity(_identity(row)) in own
+            or any(keyword in normalized_name for keyword in excluded)
+        ):
             continue
         sales = _number(row, "sales", "orders") or 0.0
         revenue = _number(row, "revenue", "turnover") or 0.0
@@ -90,7 +111,7 @@ def discover_product_opportunities(
             growth = (sales - previous_sales) / previous_sales * 100
         candidates.append({
             "sku": sku,
-            "name": str(row.get("name") or "Без названия"),
+            "name": name,
             "brand": str(row.get("brand") or ""),
             "seller": _identity(row),
             "sales": sales,
@@ -104,7 +125,6 @@ def discover_product_opportunities(
     max_sales = max((item["sales"] for item in candidates), default=0) or 1
     max_revenue = max((item["revenue"] for item in candidates), default=0) or 1
     for item in candidates:
-        # Transparent heuristic score; no claim that sales imply profit.
         demand = 0.6 * item["sales"] / max_sales + 0.4 * item["revenue"] / max_revenue
         growth_score = 0.5 if item["growth_percent"] is None else max(0, min(1, (item["growth_percent"] + 50) / 150))
         price_score = 0.5 if item["price_rub"] is None else min(1, item["price_rub"] / 2000)
