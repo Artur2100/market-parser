@@ -1,0 +1,56 @@
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from app.api import app, get_session
+from app.db.models import Base, AgentReport, MetricSnapshot, TrackedProduct
+
+
+def _client_with_database():
+    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    Base.metadata.create_all(engine)
+
+    def override_session():
+        with Session(engine) as session:
+            yield session
+
+    app.dependency_overrides[get_session] = override_session
+    return TestClient(app), engine
+
+
+def test_health_and_agent_registry_are_available_without_database():
+    client = TestClient(app)
+    assert client.get("/health").json()["status"] == "ok"
+    response = client.get("/api/v1/agents")
+    assert response.status_code == 200
+    assert len(response.json()) == 12
+
+
+def test_read_only_api_returns_products_status_and_saved_reports():
+    client, engine = _client_with_database()
+    with Session(engine) as session:
+        product = TrackedProduct(
+            product_key="triad", name="Тройчатка", marketplace="wildberries",
+            sku="1899518734", product_url="https://example.test/triad",
+        )
+        session.add(product)
+        session.flush()
+        session.add(MetricSnapshot(
+            product_id=product.id, source="wildberries", report_name="full",
+            period_start="2026-11-01", period_end="2026-12-01",
+            payload={"normalized": {"metrics": {"sales": 10}}},
+        ))
+        session.add(AgentReport(
+            agent_id="product_performance", title="Тройчатка",
+            body="Продажи: 10.", evidence={"status": "evidence_available"},
+        ))
+        session.commit()
+
+    assert client.get("/api/v1/status").json()["snapshots"] == 1
+    products = client.get("/api/v1/products").json()
+    assert len(products) == 1 and products[0]["sku"] == "1899518734"
+    reports = client.get("/api/v1/reports?agent_id=product_performance").json()
+    assert len(reports) == 1 and reports[0]["evidence"]["status"] == "evidence_available"
+    assert client.get("/api/v1/reports?limit=101").status_code == 422
+    app.dependency_overrides.clear()
+    engine.dispose()
