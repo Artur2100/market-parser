@@ -67,3 +67,27 @@ def test_product_hunter_calculates_margin_only_when_costs_complete():
     )
     assert result[0]["margin_status"] == "calculated_from_supplied_costs"
     assert result[0]["unit_economics"]["contribution_rub"] == 220
+
+
+
+def test_seller_identity_normalization_matches_brand_variants():
+    result = summarize_competitors([
+        {"seller": "ИП Юдина Н.А.", "sales": 10, "revenue": 5000},
+        {"seller": "Конкурент", "sales": 20, "revenue": 10000},
+    ], own_seller_names={"ИП Юдина Н А"})
+    assert result["own_products_in_sample"] == 1
+    assert result["own_sales"] == 10
+    assert result["competitor_count"] == 1
+
+
+def test_product_hunter_excludes_chamomile_and_milk_thistle():
+    rows = [
+        {"id": 31, "name": "Ромашка цветки сушеные", "sales": 100, "revenue": 10000},
+        {"id": 32, "name": "Расторопша семена", "sales": 90, "revenue": 9000},
+        {"id": 33, "name": "Кора осины молотая", "sales": 80, "revenue": 8000},
+    ]
+    result = discover_product_opportunities(
+        rows, tracked_skus=set(),
+        excluded_keywords={"ромашка", "расторопка", "расторопша"},
+    )
+    assert [item["sku"] for item in result] == ["33"]
