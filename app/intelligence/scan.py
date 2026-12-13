@@ -6,7 +6,8 @@ for one marketplace. The default is a dry-run.
 import argparse
 import csv
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 import yaml
@@ -70,7 +71,8 @@ def run_category_scan(*, marketplace: str, execute: bool = False,
         raise ValueError("marketplace must be wildberries or ozon")
     if not 1 <= limit <= 5000:
         raise ValueError("limit must be between 1 and 5000")
-    end = date.fromisoformat(d2) if d2 else date.today() - timedelta(days=1)
+    local_today = datetime.now(ZoneInfo("Asia/Barnaul")).date()
+    end = date.fromisoformat(d2) if d2 else local_today - timedelta(days=1)
     start = date.fromisoformat(d1) if d1 else end - timedelta(days=29)
     if start > end:
         raise ValueError("d1 must be on or before d2")
@@ -91,8 +93,8 @@ def run_category_scan(*, marketplace: str, execute: bool = False,
     quota_key = "available_wb_external" if market == "wildberries" else "available_ozon_external"
     used_key = "use_wb_external" if market == "wildberries" else "use_ozon_external"
     remaining = int(limits.get(quota_key, 0)) - int(limits.get(used_key, 0))
-    if remaining < 2:
-        raise RuntimeError(f"Insufficient {market} external quota: remaining={remaining}; at least 2 required including preflight")
+    if remaining < 1:
+        raise RuntimeError(f"Insufficient {market} external quota: remaining={remaining}; one category request is required")
 
     payload = client.category_products(
         market, category["reference"], d1=start, d2=end, limit=limit,
