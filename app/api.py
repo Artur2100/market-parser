@@ -1,12 +1,15 @@
 """Read-only FastAPI interface for persisted marketplace analytics.
 
 This API never triggers paid MPSTATS calls, agent runs, marketplace mutations,
-or Telegram messages.
+or Telegram messages. All data endpoints require a configured bearer token.
 """
+import os
+import secrets
 from datetime import timezone
 from functools import lru_cache
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -17,9 +20,10 @@ from app.db.models import AgentReport, MetricSnapshot, TrackedProduct
 
 app = FastAPI(
     title="MPSTATS AI Intelligence API",
-    version="0.1.0",
+    version="0.2.0",
     description="Read-only API for stored marketplace analytics and agent reports.",
 )
+_bearer = HTTPBearer(auto_error=False)
 
 
 @lru_cache(maxsize=1)
@@ -35,6 +39,21 @@ def get_session():
         session.close()
 
 
+def require_api_token(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+):
+    expected = os.getenv("API_ACCESS_TOKEN", "").strip()
+    if not expected:
+        raise HTTPException(status_code=503, detail="API access token is not configured")
+    supplied = credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else ""
+    if not supplied or not secrets.compare_digest(supplied, expected):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or missing bearer token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
 def _iso(value):
     if value is None:
         return None
@@ -48,7 +67,10 @@ def health():
     return {"status": "ok", "service": "market-parser-api"}
 
 
-@app.get("/api/v1/status")
+api = APIRouter(prefix="/api/v1", dependencies=[Depends(require_api_token)])
+
+
+@api.get("/status")
 def status(session: Session = Depends(get_session)):
     try:
         session.execute(text("SELECT 1"))
@@ -63,7 +85,7 @@ def status(session: Session = Depends(get_session)):
         raise HTTPException(status_code=503, detail="Database unavailable or not initialized") from exc
 
 
-@app.get("/api/v1/products")
+@api.get("/products")
 def products(session: Session = Depends(get_session)):
     try:
         rows = session.scalars(
@@ -82,7 +104,7 @@ def products(session: Session = Depends(get_session)):
         raise HTTPException(status_code=503, detail="Database unavailable or not initialized") from exc
 
 
-@app.get("/api/v1/agents")
+@api.get("/agents")
 def agents():
     return [
         {"id": agent["id"], "name": agent["name"], "role": agent["role"], "enabled": agent["enabled"]}
@@ -90,7 +112,7 @@ def agents():
     ]
 
 
-@app.get("/api/v1/reports")
+@api.get("/reports")
 def reports(limit: int = 20, agent_id: str | None = None, session: Session = Depends(get_session)):
     if not 1 <= limit <= 100:
         raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
@@ -109,3 +131,6 @@ def reports(limit: int = 20, agent_id: str | None = None, session: Session = Dep
         } for item in rows]
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=503, detail="Database unavailable or not initialized") from exc
+
+
+app.include_router(api)
