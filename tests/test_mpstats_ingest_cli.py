@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
@@ -59,7 +59,7 @@ def test_execute_ingests_exactly_one_sku_and_persists_report(tmp_path, monkeypat
     assert result["records_received"] == 1
     assert len(calls) == 1
     assert calls[0][0:3] == ("wildberries", "1899518734", "full")
-    assert calls[0][3]["d1"] == date.today().replace(day=date.today().day) - __import__("datetime").timedelta(days=30)
+    assert calls[0][3]["d1"] == date.today() - timedelta(days=30)
 
     engine = create_engine(url)
     try:
