@@ -66,7 +66,9 @@ uvicorn app.api:app --host 127.0.0.1 --port 8000
 - `/api/v1/products` — 10 настроенных marketplace listings.
 - `/api/v1/agents` — 12 ролей и их статусы.
 - `/api/v1/metrics?limit=50&product_key=...` — последние сохранённые снимки нормализованных метрик по товару/площадке/отчёту.
-- `/api/v1/reports?limit=20&agent_id=...` — сохранённые отчёты.\n- `/api/v1/competitors?marketplace=wildberries` — последние сохранённые конкурентные сканы.\n- `/api/v1/opportunities?marketplace=ozon` — последние сохранённые результаты Product Hunter.
+- `/api/v1/reports?limit=20&agent_id=...` — сохранённые отчёты.
+- `/api/v1/competitors?marketplace=wildberries` — последние сохранённые конкурентные сканы.
+- `/api/v1/opportunities?marketplace=ozon` — последние сохранённые результаты Product Hunter.
 
 Все `/api/v1/*` endpoints требуют `Authorization: Bearer <API_ACCESS_TOKEN>`. Сравнение токена выполняется в constant time. Если переменная не задана, API закрывает доступ ответом 503 (fail closed). `/health` остаётся публичным и не раскрывает состояние базы. API только читает базу: он не запускает платные запросы MPSTATS, агентов и уведомления. HTML-панель доступна по `/dashboard`, но данные загружаются только после bearer-аутентификации. Токен хранится только в памяти вкладки. Это базовая машинная авторизация; перед публичным пользовательским кабинетом дополнительно понадобятся пользовательские сессии, HTTPS и управление доступом.
 
