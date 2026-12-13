@@ -40,6 +40,7 @@ a{color:var(--green)}@media(max-width:850px){.grid{grid-template-columns:repeat(
 <div class="sections">
 <div>
 <section class="section"><h2>Товары и площадки</h2><div id="productsTable" class="muted">Загрузка…</div></section>
+<section class="section"><h2>Последние показатели</h2><div id="metricsTable" class="muted">Загрузка…</div></section>
 <section class="section"><h2>Последние отчёты</h2><div id="reportsList" class="reports"></div></section>
 </div>
 <div>
@@ -59,17 +60,19 @@ async function api(path){
  return response.json();
 }
 function date(value){if(!value)return "Нет данных";const d=new Date(value);return Number.isNaN(d.getTime())?value:d.toLocaleString("ru-RU")}
+function safeUrl(value){try{const u=new URL(value,window.location.origin);return u.protocol==="https:"?u.href:"#"}catch{return "#"}}
 async function connect(){
  accessToken=$("token").value.trim();
  if(!accessToken){$("message").textContent="Введите токен доступа.";return}
  $("message").textContent="Проверяю доступ…";
  try{
-  const [status,products,agents,reports]=await Promise.all([api("status"),api("products"),api("agents"),api("reports?limit=10")]);
+  const [status,products,agents,reports,metrics]=await Promise.all([api("status"),api("products"),api("agents"),api("reports?limit=10"),api("metrics?limit=50")]);
   $("productsCount").textContent=status.products;
   $("snapshotsCount").textContent=status.snapshots;
   $("reportsCount").textContent=status.agent_reports;
   $("lastUpdate").textContent=date(status.last_snapshot_at);
-  $("productsTable").innerHTML=products.length?'<table><thead><tr><th>Товар</th><th>Площадка</th><th>SKU</th></tr></thead><tbody>'+products.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.marketplace)+'</td><td><a href="'+esc(p.product_url)+'" target="_blank" rel="noopener noreferrer">'+esc(p.sku)+'</a></td></tr>').join("")+'</tbody></table>':'<div class="empty">Каталог пока пуст. Выполните bootstrap базы.</div>';
+  $("productsTable").innerHTML=products.length?'<table><thead><tr><th>Товар</th><th>Площадка</th><th>SKU</th></tr></thead><tbody>'+products.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.marketplace)+'</td><td><a href="'+esc(safeUrl(p.product_url))+'" target="_blank" rel="noopener noreferrer">'+esc(p.sku)+'</a></td></tr>').join("")+'</tbody></table>':'<div class="empty">Каталог пока пуст. Выполните bootstrap базы.</div>';
+  $("metricsTable").innerHTML=metrics.length?'<table><thead><tr><th>Товар</th><th>Площадка</th><th>Показатели</th></tr></thead><tbody>'+metrics.map(m=>'<tr><td>'+esc(m.product_name)+'</td><td>'+esc(m.marketplace)+'</td><td>'+Object.entries(m.metrics||{}).map(([k,v])=>esc(k)+': '+esc(v)).join('<br>')+'</td></tr>').join("")+'</tbody></table>':'<div class="empty">Снимков с нормализованными показателями пока нет.</div>';
   $("agentsList").innerHTML=agents.map(a=>'<div class="agent"><span>'+esc(a.name||a.id)+'</span><span class="pill">'+(a.enabled?"Включён":"Отключён")+'</span></div>').join("");
   $("reportsList").innerHTML=reports.length?reports.map(r=>'<article class="report"><div><strong>'+esc(r.title||r.agent_id)+'</strong> <span class="pill">'+esc(r.agent_id)+'</span></div><div class="muted">'+esc(date(r.created_at))+'</div><p>'+esc(r.body)+'</p></article>').join(""):'<div class="empty">Сохранённых отчётов пока нет.</div>';
   $("sourceNote").textContent=status.snapshots?"В базе есть сохранённые снимки. Состав и период данных уточняйте в отчётах.":"Нет снимков MPSTATS. Подключение токена само по себе не загружает аналитику.";
