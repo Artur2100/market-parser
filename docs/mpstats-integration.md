@@ -10,7 +10,7 @@ The protected GitHub Actions manual check completed successfully:
 - The check calls only `GET /api/user/report_api_limit`.
 - It does not call SKU report endpoints, collect product analytics, or send the token to logs.
 
-This verifies authentication and quota visibility only. It does not yet verify access to a particular SKU report or the response schema for product analytics.
+This verifies authentication and quota visibility only. It does not verify access to a particular SKU report or the response schema for product analytics.
 
 ## Tracked SKU catalog
 The current source of truth is `config/tracked_products.yaml`. It contains five products and ten exact marketplace SKU IDs:
@@ -20,13 +20,23 @@ The current source of truth is `config/tracked_products.yaml`. It contains five 
 - Пижма — WB and Ozon.
 - Чага берёзовая — WB and Ozon.
 
-## SKU analytics
-Use `MPStatsClient.sku_report(marketplace, sku, report, d1=..., d2=...)`.
-- WB prefix: `/api/analytics/v1/wb/items/{sku}`
-- Ozon prefix: `/api/analytics/v1/oz/items/{sku}`
-- SKU report names are allow-listed in the client.
-- Date parameters are ISO dates.
-- Before a live report request, confirm the report name, parameters, plan access and quota cost. Start with one SKU per marketplace and inspect the response before scaling.
+## SKU analytics and report contract
+The report paths and parameters in `MPStatsClient.sku_report` follow the MPSTATS-maintained public scripts:
+- WB full report: `GET /api/analytics/v1/wb/items/{sku}/full`, optional `d1` and `d2`.
+- Ozon full report: `GET /api/analytics/v1/oz/items/{sku}/full`, no date parameters in the maintained wrapper.
+- Ozon `by_day` and `balance` reports require a point `date` parameter; the client exposes it as `point_date`.
+- Other reports have endpoint-specific date/FBS requirements. These are validated before the request.
+- Report names are allow-listed; unknown names are rejected locally without an API call.
+
+## Controlled live probe
+A separate manual GitHub Actions workflow `.github/workflows/mpstats-probe.yml` is available. It:
+1. Runs all unit and contract tests.
+2. Reads the first configured product (Крапива) only.
+3. Checks current quota and stops unless at least three calls remain.
+4. Requests exactly one WB `full` report and one Ozon `full` report.
+5. Saves the response as a short-lived workflow artifact for schema inspection.
+
+It does not iterate over all five products. Do not schedule or bulk-run this workflow. The live report probe has not yet been executed; only connectivity/quota access has been verified.
 
 ## Quota and reliability
 API quota depends on subscription. A 429 response is handled using `Retry-After` when supplied. Retry count is intentionally low. Scheduled bulk jobs must inspect quota first and batch requests; do not run frequent scans until quota budget is measured.
@@ -35,4 +45,4 @@ API quota depends on subscription. A 429 response is handled using `Retry-After`
 MPSTATS external analytics estimates competitor and market metrics. Seller cabinet data connected to MPSTATS is a distinct source for own sales, orders and stock. Keep source type, marketplace, period and fetched timestamp on every persisted record.
 
 ## Verified API references
-Endpoint paths, authentication header, quota endpoint, WB SKU report names and Ozon SKU report names are based on the MPSTATS-maintained public repository `mpstats-io/claude-code-skills`. The logged-in account API documentation remains authoritative for plan access and endpoint-specific payload requirements.
+Endpoint paths, authentication header, quota endpoint, WB SKU report names and Ozon SKU report names are based on the MPSTATS-maintained public repository `mpstats-io/claude-code-skills`, particularly its WB/Ozon SKU wrapper scripts and auth reference. The logged-in account API documentation remains authoritative for plan access and endpoint-specific payload requirements.
