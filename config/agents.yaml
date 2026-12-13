@@ -38,7 +38,7 @@ agents:
     enabled: true
   - id: product_performance
     name: "Аналитик наших товаров"
-    role: "Отслеживает показатели шести текущих товарных направлений бренда."
+    role: "Отслеживает показатели пяти текущих товаров бренда на WB и Ozon."
     enabled: true
   - id: reviews
     name: "Аналитик отзывов"
