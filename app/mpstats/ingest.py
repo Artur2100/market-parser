@@ -43,6 +43,12 @@ def run_ingestion(*, product_key: str, marketplace: str, execute: bool = False) 
                 return {"status": "dry_run", **details}
 
             client = MPStatsClient()
+            limits = client.account_limits()
+            quota_key = "available_wb_external" if market == "wildberries" else "available_ozon_external"
+            used_key = "use_wb_external" if market == "wildberries" else "use_ozon_external"
+            remaining = int(limits.get(quota_key, 0)) - int(limits.get(used_key, 0))
+            if remaining < 1:
+                raise RuntimeError(f"Insufficient {market} external quota: remaining={remaining}")
             run = start_ingestion_run(session)
             session.commit()
             try:
