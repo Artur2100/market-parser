@@ -84,9 +84,16 @@ def test_telegram_ozon_scan_command_uses_ozon_marketplace(monkeypatch):
     assert calls == [{"marketplace": "ozon", "execute": True, "limit": 100}]
 
 
-def test_telegram_run_agents_command_generates_reports_for_owner():
+def test_telegram_run_agents_command_generates_reports_for_owner(tmp_path):
     from app.db.models import AgentReport
-    engine = _engine()
+    engine = create_engine(f"sqlite:///{tmp_path / 'telegram-agents.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        session.add(TrackedProduct(
+            product_key="triad", name="Тройчатка", marketplace="wildberries",
+            sku="1899518734", product_url="https://example.test",
+        ))
+        session.commit()
     try:
         update = {"message": {"chat": {"id": 123}, "text": "/run_agents"}}
         result = handle_command(update, "123", engine_factory=lambda: engine)
