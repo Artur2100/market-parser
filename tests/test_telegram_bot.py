@@ -109,3 +109,22 @@ def test_telegram_run_agents_command_generates_reports_for_owner(tmp_path):
             assert session.query(AgentReport).count() == 12
     finally:
         engine.dispose()
+
+
+def test_telegram_ingestion_command_requests_exactly_one_sku(monkeypatch):
+    from app.mpstats import ingest
+    calls = []
+    def fake_ingestion(**kwargs):
+        calls.append(kwargs)
+        return {"product_name": "Тройчатка", "metrics": {"sales": 10, "revenue": 5000}}
+    monkeypatch.setattr(ingest, "run_ingestion", fake_ingestion)
+    update = {"message": {"chat": {"id": 123}, "text": "/ingest_ozon triad"}}
+    result = handle_command(update, "123")
+    assert "Отчёт OZON сохранён" in result[1]
+    assert calls == [{"product_key": "triad", "marketplace": "ozon", "execute": True}]
+
+
+def test_telegram_ingestion_command_requires_product_key():
+    update = {"message": {"chat": {"id": 123}, "text": "/ingest_wb"}}
+    result = handle_command(update, "123")
+    assert "Укажи product_key" in result[1]
