@@ -117,6 +117,7 @@ def discover_product_opportunities(
             "name": name,
             "brand": str(row.get("brand") or ""),
             "seller": _identity(row),
+            "url": str(row.get("url") or ""),
             "sales": sales,
             "revenue": revenue,
             "price_rub": price,
