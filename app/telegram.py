@@ -42,7 +42,7 @@ def send_product_alerts(products: list[Product], min_score: float = 25, limit: i
                 raise RuntimeError("Telegram API вернул ok=false")
             sent += 1
         except Exception:
-            log.exception("Не удалось отправить Telegram-сообщение")
+            log.error("Не удалось отправить Telegram-сообщение; детали скрыты")
     log.info("Telegram: отправлено сообщений: %s", sent)
     return sent
 
@@ -158,9 +158,9 @@ def run_command_bot(token: str | None = None, owner_chat_id: str | None = None) 
                         )
                         sent.raise_for_status()
                 except Exception:
-                    log.exception("Ошибка обработки Telegram-команды")
+                    log.error("Ошибка обработки Telegram-команды; детали скрыты")
         except requests.RequestException:
-            log.exception("Ошибка связи с Telegram; повтор через 5 секунд")
+            log.error("Ошибка связи с Telegram; повтор через 5 секунд")
             time.sleep(5)
 
 
