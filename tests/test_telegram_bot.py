@@ -42,8 +42,15 @@ def test_telegram_products_command_is_read_only():
         engine.dispose()
 
 
-def test_telegram_status_and_unknown_commands():
-    engine = _engine()
+def test_telegram_status_and_unknown_commands(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'telegram-status.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        session.add(TrackedProduct(
+            product_key="triad", name="Тройчатка", marketplace="wildberries",
+            sku="1899518734", product_url="https://example.test",
+        ))
+        session.commit()
     try:
         status = handle_command(
             {"message": {"chat": {"id": 123}, "text": "/status"}},
