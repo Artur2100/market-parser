@@ -82,3 +82,16 @@ def test_telegram_ozon_scan_command_uses_ozon_marketplace(monkeypatch):
     update = {"message": {"chat": {"id": 123}, "text": "/scan_ozon"}}
     handle_command(update, "123")
     assert calls == [{"marketplace": "ozon", "execute": True, "limit": 100}]
+
+
+def test_telegram_run_agents_command_generates_reports_for_owner():
+    from app.db.models import AgentReport
+    engine = _engine()
+    try:
+        update = {"message": {"chat": {"id": 123}, "text": "/run_agents"}}
+        result = handle_command(update, "123", engine_factory=lambda: engine)
+        assert "12 отчётов" in result[1]
+        with Session(engine) as session:
+            assert session.query(AgentReport).count() == 12
+    finally:
+        engine.dispose()
