@@ -190,10 +190,18 @@ def _specialist_analysis(agent_id: str, evidence: list[dict]) -> dict:
         observations.append("Показана только цена собственных карточек; конкурентное сравнение недоступно без данных конкурентов.")
     elif agent_id == "inventory":
         for item in usable:
-            if "stock" in item["metrics"]:
-                observations.append(f"{item['product_name']} ({item['marketplace']}): остаток по последнему снимку {item['metrics']['stock']}.")
+            metrics = item["metrics"]
+            stock = metrics.get("stock")
+            if stock is not None:
+                observations.append(f"{item['product_name']} ({item['marketplace']}): остаток по последнему снимку {stock}.")
+                daily_sales = metrics.get("sales_avg_per_day")
+                if isinstance(daily_sales, (int, float)) and daily_sales > 0:
+                    observations.append(
+                        f"{item['product_name']} ({item['marketplace']}): ориентировочный запас на {stock / daily_sales:.1f} дней "
+                        "по средним продажам MPSTATS."
+                    )
         if "sales" in metrics_summary:
-            observations.append("Продажи присутствуют, но прогноз дней до дефицита не рассчитывается без согласованного дневного ряда и единиц остатков.")
+            observations.append("Оценка покрытия использует только текущий остаток и средние продажи из отчёта; это не прогноз с учётом поставок и сезонности.")
     elif agent_id == "reviews":
         if "rating" in metrics_summary:
             observations.append(f"Рейтинг по последним доступным значениям: {metrics_summary['rating']['latest']}.")
