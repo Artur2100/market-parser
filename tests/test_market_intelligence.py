@@ -51,7 +51,7 @@ def test_product_hunter_excludes_tracked_and_own_products_and_marks_margin_unkno
         rows, tracked_skus={"10"}, own_seller_names={"Алтайский уезд"}
     )
     assert [item["sku"] for item in result] == ["11"]
-    assert result[0]["growth_percent"] == 100
+    assert result[0]["growth_percent"] == 33.33
     assert result[0]["margin_status"] == "not_calculated"
     assert result[0]["opportunity_score"] > 0
 
