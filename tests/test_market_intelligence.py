@@ -89,5 +89,18 @@ def test_product_hunter_excludes_chamomile_and_milk_thistle():
     result = discover_product_opportunities(
         rows, tracked_skus=set(),
         excluded_keywords={"ромашка", "расторопка", "расторопша"},
+        relevant_keywords={"трав", "корень", "кора", "чага"},
     )
     assert [item["sku"] for item in result] == ["33"]
+
+
+
+def test_product_hunter_ignores_irrelevant_category_items():
+    rows = [
+        {"id": 41, "name": "Чайный напиток в стиках", "sales": 500, "revenue": 50000},
+        {"id": 42, "name": "Чага березовая дробленая", "sales": 50, "revenue": 10000},
+    ]
+    result = discover_product_opportunities(
+        rows, tracked_skus=set(), relevant_keywords={"чага", "кора", "трав"},
+    )
+    assert [item["sku"] for item in result] == ["42"]
