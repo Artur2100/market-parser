@@ -55,6 +55,24 @@ jobs:
         env:
           MPSTATS_API_TOKEN: ${{ secrets.MPSTATS_API_TOKEN }}
         run: python -m app.mpstats.probe
+      - name: Scan one bounded WB category
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/mpstats-ai-platform-foundation' && github.event.head_commit.message == 'Run one-time WB category scan'
+        env:
+          MPSTATS_API_TOKEN: ${{ secrets.MPSTATS_API_TOKEN }}
+        run: python -m app.intelligence.scan --marketplace wildberries --limit 100 --execute
+      - name: Scan one bounded Ozon category
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/mpstats-ai-platform-foundation' && github.event.head_commit.message == 'Run one-time Ozon category scan'
+        env:
+          MPSTATS_API_TOKEN: ${{ secrets.MPSTATS_API_TOKEN }}
+        run: python -m app.intelligence.scan --marketplace ozon --limit 100 --execute
+      - name: Upload category scan results
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/feat/mpstats-ai-platform-foundation' && (github.event.head_commit.message == 'Run one-time WB category scan' || github.event.head_commit.message == 'Run one-time Ozon category scan')
+        uses: actions/upload-artifact@v4
+        with:
+          name: category-market-scan
+          path: data/*_market_scan.json
+          if-no-files-found: warn
+          retention-days: 7
       - name: Run scan and notify Telegram
         if: (github.event_name == 'schedule') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         env:
