@@ -1,9 +1,4 @@
-"""Deterministic, evidence-first specialist agents.
-
-The engine deliberately limits each specialist to fields that are actually present
-in normalized MPSTATS snapshots. It never manufactures competitor, advertising,
-keyword, review-text, cost, or fee data.
-"""
+"""Deterministic, evidence-first specialist agents and report orchestration."""
 from datetime import datetime, timezone
 
 from sqlalchemy import select
@@ -22,7 +17,6 @@ SPECIALIST_KEYS = {
     "data_quality": NUMERIC_KEYS,
 }
 UNAVAILABLE_REASONS = {
-    "chief_analyst": "Нет достаточного набора проверенных отчётов специалистов для сводного плана.",
     "market_research": "Нет категорийных данных, динамики спроса и сезонных рядов.",
     "competitor_intelligence": "Нет подтверждённых данных о конкурирующих карточках и ценах конкурентов.",
     "seo_keywords": "Нет поисковых запросов, частотности и данных о позициях.",
@@ -71,6 +65,51 @@ def _collect_evidence(rows) -> list[dict]:
     return evidence
 
 
+def _chief_analysis(session: Session, product_key: str | None) -> dict:
+    """Summarize the latest persisted specialist reports without inventing actions."""
+    query = select(AgentReport).where(AgentReport.agent_id != "chief_analyst").order_by(
+        AgentReport.created_at.desc(), AgentReport.id.desc()
+    )
+    latest_by_agent = {}
+    for report in session.scalars(query):
+        evidence = report.evidence or {}
+        if evidence.get("product_key") != product_key:
+            continue
+        latest_by_agent.setdefault(report.agent_id, report)
+
+    if not latest_by_agent:
+        return {
+            "status": "insufficient_data",
+            "metrics_summary": {},
+            "observations": ["Нет сохранённых отчётов специалистов для сводного анализа."],
+            "recommendations": [],
+        }
+
+    statuses = {}
+    source_snapshot_ids = []
+    for agent_id, report in latest_by_agent.items():
+        status = (report.evidence or {}).get("status", "unknown")
+        statuses[status] = statuses.get(status, 0) + 1
+        source_snapshot_ids.extend((report.evidence or {}).get("snapshots", []) and [
+            item.get("snapshot_id") for item in (report.evidence or {}).get("snapshots", [])
+            if item.get("snapshot_id") is not None
+        ] or [])
+
+    observations = [
+        f"Собрано отчётов специалистов: {len(latest_by_agent)}.",
+        f"Статусы отчётов: {', '.join(f'{key} — {value}' for key, value in sorted(statuses.items()))}.",
+        "Сводка основана на последних сохранённых отчётах; автоматические бизнес-решения не выполняются.",
+    ]
+    if source_snapshot_ids:
+        observations.append(f"В исходных отчётах использовано снимков данных: {len(set(source_snapshot_ids))}.")
+    return {
+        "status": "evidence_available" if source_snapshot_ids else "insufficient_data",
+        "metrics_summary": {"specialist_report_count": len(latest_by_agent), "statuses": statuses},
+        "observations": observations,
+        "recommendations": [],
+    }
+
+
 def _specialist_analysis(agent_id: str, evidence: list[dict]) -> dict:
     relevant = SPECIALIST_KEYS.get(agent_id, ())
     usable = [item for item in evidence if any(k in item["metrics"] for k in relevant)]
@@ -93,8 +132,7 @@ def _specialist_analysis(agent_id: str, evidence: list[dict]) -> dict:
                 observations.append("Есть снимки без распознанных числовых метрик; требуется проверить исходную структуру ответа.")
         else:
             observations.append("Снимки данных отсутствуют.")
-        status = "evidence_available" if total else "insufficient_data"
-        return {"status": status, "metrics_summary": metrics_summary, "observations": observations, "recommendations": recommendations}
+        return {"status": "evidence_available" if total else "insufficient_data", "metrics_summary": metrics_summary, "observations": observations, "recommendations": recommendations}
 
     if not usable:
         return {
@@ -107,12 +145,7 @@ def _specialist_analysis(agent_id: str, evidence: list[dict]) -> dict:
     for key in relevant:
         values = [item["metrics"][key] for item in usable if key in item["metrics"]]
         if values:
-            metrics_summary[key] = {
-                "count": len(values),
-                "min": min(values),
-                "max": max(values),
-                "latest": values[0],
-            }
+            metrics_summary[key] = {"count": len(values), "min": min(values), "max": max(values), "latest": values[0]}
 
     if agent_id == "product_performance":
         for key in ("sales", "revenue", "rating", "reviews"):
@@ -120,10 +153,10 @@ def _specialist_analysis(agent_id: str, evidence: list[dict]) -> dict:
                 observations.append(f"{key}: последнее сохранённое значение {metrics_summary[key]['latest']}.")
         observations.append("Снимки не образуют сопоставимый временной ряд автоматически; изменение к предыдущему периоду не заявляется.")
     elif agent_id == "pricing":
-        prices = [(item["marketplace"], item["metrics"]["price"]) for item in usable if "price" in item["metrics"]]
         by_marketplace = {}
-        for marketplace, price in prices:
-            by_marketplace.setdefault(marketplace, []).append(price)
+        for item in usable:
+            if "price" in item["metrics"]:
+                by_marketplace.setdefault(item["marketplace"], []).append(item["metrics"]["price"])
         metrics_summary["price_by_marketplace"] = {
             market: {"latest": values[0], "min": min(values), "max": max(values)}
             for market, values in by_marketplace.items()
@@ -142,12 +175,7 @@ def _specialist_analysis(agent_id: str, evidence: list[dict]) -> dict:
             observations.append(f"Количество отзывов по последним доступным значениям: {metrics_summary['reviews']['latest']}.")
         observations.append("Тексты отзывов не загружены; тематический и тональный анализ отзывов не выполнялся.")
 
-    return {
-        "status": "evidence_available",
-        "metrics_summary": metrics_summary,
-        "observations": observations,
-        "recommendations": recommendations,
-    }
+    return {"status": "evidence_available", "metrics_summary": metrics_summary, "observations": observations, "recommendations": recommendations}
 
 
 def build_agent_report(session: Session, agent_id: str, *, product_key: str | None = None) -> dict:
@@ -157,11 +185,8 @@ def build_agent_report(session: Session, agent_id: str, *, product_key: str | No
         raise ValueError(f"Unknown or disabled agent: {agent_id}")
 
     evidence = _collect_evidence(_latest_snapshots(session, product_key))
-    analysis = _specialist_analysis(agent_id, evidence)
-    data_points = sum(len(item["metrics"]) for item in evidence)
-    body = "\n".join(analysis["observations"])
-    if not body:
-        body = "Недостаточно подтверждённых данных для содержательного вывода."
+    analysis = _chief_analysis(session, product_key) if agent_id == "chief_analyst" else _specialist_analysis(agent_id, evidence)
+    body = "\n".join(analysis["observations"]) or "Недостаточно подтверждённых данных для содержательного вывода."
 
     return {
         "agent_id": agent_id,
@@ -174,7 +199,7 @@ def build_agent_report(session: Session, agent_id: str, *, product_key: str | No
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "product_key": product_key,
             "snapshot_count": len(evidence),
-            "numeric_metric_count": data_points,
+            "numeric_metric_count": sum(len(item["metrics"]) for item in evidence),
             "snapshots": evidence,
         },
         "recommendations": analysis["recommendations"],
@@ -186,11 +211,7 @@ def save_agent_report(session: Session, report: dict) -> AgentReport:
         agent_id=report["agent_id"],
         title=report["title"],
         body=report["body"],
-        evidence={
-            **report["evidence"],
-            "analysis": report["analysis"],
-            "status": report["status"],
-        },
+        evidence={**report["evidence"], "analysis": report["analysis"], "status": report["status"]},
     )
     session.add(record)
     session.flush()
@@ -202,7 +223,11 @@ def run_agent(session: Session, agent_id: str, *, product_key: str | None = None
 
 
 def run_enabled_agents(session: Session, *, product_key: str | None = None) -> list[AgentReport]:
+    """Run specialists first and the chief analyst last, so it can synthesize them."""
+    ordered_ids = [agent_id for agent_id in AGENTS if agent_id != "chief_analyst"]
+    if "chief_analyst" in AGENTS:
+        ordered_ids.append("chief_analyst")
     return [
         run_agent(session, agent_id, product_key=product_key)
-        for agent_id, agent in AGENTS.items() if agent["enabled"]
+        for agent_id in ordered_ids if AGENTS[agent_id]["enabled"]
     ]
