@@ -161,3 +161,17 @@ def test_chief_analyst_recognizes_market_dataset_evidence():
         assert chief["status"] == "evidence_available"
         assert chief["analysis"]["metrics_summary"]["market_dataset_count"] == 1
         assert any("рыночных наборов: 1" in item for item in chief["analysis"]["observations"])
+
+
+def test_product_performance_compares_only_api_reported_previous_period():
+    engine, session = _session_with_snapshot()
+    with session:
+        product = session.scalar(select(TrackedProduct).where(TrackedProduct.product_key == "triad"))
+        snapshot = session.scalar(select(MetricSnapshot))
+        snapshot.payload = {"normalized": {"metrics": {
+            "sales": 186, "sales_prev": 23, "revenue": 100992, "revenue_prev": 14267,
+        }}}
+        session.flush()
+        report = build_agent_report(session, "product_performance", product_key="triad")
+        assert any("Продажи: +708.7%" in item for item in report["analysis"]["observations"])
+        assert any("Выручка: +608.0%" in item for item in report["analysis"]["observations"])
