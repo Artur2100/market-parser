@@ -30,6 +30,8 @@ ALIASES = {
     "sales_top_percent": ("sales_top_percent",),
     "spp_avg_percent": ("spp_avg",),
     "ad_post_count": ("ad_post_count",),
+    "ad_direct": ("ad_direct",),
+    "ad_external_seo": ("ad_external_seo",),
 }
 
 
