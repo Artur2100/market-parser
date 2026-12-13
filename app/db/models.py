@@ -64,3 +64,17 @@ class Recommendation(Base):
     rationale: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(20), default="proposed")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class MarketDataset(Base):
+    """Persisted competitor/category scans and product-discovery evidence."""
+    __tablename__ = "market_datasets"
+    __table_args__ = (
+        Index("ix_market_dataset_market_type_fetched", "marketplace", "dataset_type", "fetched_at"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    marketplace: Mapped[str] = mapped_column(String(20), index=True)
+    dataset_type: Mapped[str] = mapped_column(String(40), index=True)
+    category_ref: Mapped[str] = mapped_column(String(255), index=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    payload: Mapped[dict] = mapped_column(JSON)
