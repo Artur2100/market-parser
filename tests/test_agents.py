@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Base, AgentReport, MarketDataset, MetricSnapshot, TrackedProduct
 from app.agents.registry import AGENTS
-from app.agents.engine import build_agent_report, run_enabled_agents
+from app.agents.engine import build_agent_report, run_agent, run_enabled_agents
 
 
 def _session_with_snapshot():
