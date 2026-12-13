@@ -1,6 +1,6 @@
 name: Daily market scan
 
-# One-time controlled Troychatka probe trigger; exact commit-message gate prevents repeated paid requests.
+# One-time controlled Troychatka and bounded category scan gates; exact commit messages prevent repeated paid requests.
 on:
   workflow_dispatch:
     inputs:
