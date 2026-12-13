@@ -40,7 +40,7 @@ services:
     image: market-parser-api:local
     restart: unless-stopped
     profiles: ["telegram"]
-    command: ["python", "-m", "app.telegram"]
+    entrypoint: ["python", "-m", "app.telegram"]
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-market_parser}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-market_parser}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
