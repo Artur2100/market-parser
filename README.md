@@ -131,3 +131,12 @@ python -m app.agents.cli --agent product_performance --product-key triad
 
 ## Достоверность данных
 Внешняя аналитика MPSTATS по рынку и конкурентам является оценочной. Внутренние данные кабинета продавца — отдельный источник. Реальная себестоимость, комиссии, логистика и налоговые расходы бренда должны поступать из подтверждённых данных, а не выводиться из показателей конкурентов.
+
+
+## Личный Telegram-бот
+
+В Compose есть отдельный профиль `telegram`. Он отвечает только chat ID из `TELEGRAM_CHAT_ID`; команды `/status`, `/products`, `/agents`, `/reports`, `/competitors`, `/opportunities` читают сохранённую базу и не вызывают платные API:
+```bash
+docker compose --profile telegram up -d telegram
+```
+Для включения нужны `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID` в серверном `.env`. Сервис пока не запущен на сервере, поскольку сервер ещё не подключён.
