@@ -81,3 +81,12 @@ def test_read_only_api_returns_products_status_and_saved_reports(monkeypatch):
     assert len(reports) == 1 and reports[0]["evidence"]["status"] == "evidence_available"
     assert client.get("/api/v1/reports?limit=101", headers=headers).status_code == 422
     engine.dispose()
+
+
+def test_dashboard_shell_is_public_but_contains_no_market_data():
+    client = TestClient(app)
+    response = client.get("/dashboard")
+    assert response.status_code == 200
+    assert "АЛТАЙСКИЙ" in response.text
+    assert "API access token" in response.text
+    assert "/api/v1/" in response.text
