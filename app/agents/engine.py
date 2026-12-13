@@ -181,7 +181,7 @@ def _specialist_analysis(agent_id: str, evidence: list[dict]) -> dict:
     return {"status": "evidence_available", "metrics_summary": metrics_summary, "observations": observations, "recommendations": recommendations}
 
 
-def _market_agent_analysis(session: Session, agent_id: str) -> dict | None:
+def _market_agent_analysis(session: Session, agent_id: str, product_key: str | None = None) -> dict | None:
     dataset_type = {
         "competitor_intelligence": "competitors",
         "market_research": "competitors",
@@ -277,7 +277,7 @@ def build_agent_report(session: Session, agent_id: str, *, product_key: str | No
         raise ValueError(f"Unknown or disabled agent: {agent_id}")
 
     evidence = _collect_evidence(_latest_snapshots(session, product_key))
-    market_analysis = _market_agent_analysis(session, agent_id)
+    market_analysis = _market_agent_analysis(session, agent_id, product_key)
     analysis = _chief_analysis(session, product_key) if agent_id == "chief_analyst" else (market_analysis or _specialist_analysis(agent_id, evidence))
     body = "\n".join(analysis["observations"]) or "Недостаточно подтверждённых данных для содержательного вывода."
 
