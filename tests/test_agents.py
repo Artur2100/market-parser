@@ -111,3 +111,37 @@ def test_market_specialists_use_saved_competitor_and_discovery_datasets():
         discovery = build_agent_report(session, "product_discovery")
         assert discovery["status"] == "evidence_available"
         assert discovery["analysis"]["metrics_summary"]["wildberries"]["candidate_count"] == 1
+
+
+
+def test_market_research_seo_promotion_and_pricing_agents_use_category_evidence():
+    engine, session = _session_with_snapshot()
+    with session:
+        session.add(MarketDataset(
+            marketplace="wildberries", dataset_type="competitors",
+            category_ref="1508",
+            payload={
+                "summary": {"products_analyzed": 2, "competitor_count": 2, "market_revenue": 15000, "market_sales": 30},
+                "rows": [
+                    {"name": "Трава горная", "sales": 20, "revenue": 10000, "final_price": 500,
+                     "search_words_count": 30, "search_visibility": 70, "search_position_avg": 15,
+                     "search_organic_position_avg": 12, "search_words_in_ad": 10, "search_ad_position_avg": 8,
+                     "ext_advertising": 1},
+                    {"name": "Кора осины", "sales": 10, "revenue": 5000, "final_price": 1000,
+                     "search_words_count": 20, "search_visibility": 40, "search_position_avg": 30,
+                     "search_organic_position_avg": 25, "search_words_in_ad": 0, "search_ad_position_avg": 0,
+                     "ext_advertising": 0},
+                ],
+            },
+        ))
+        session.flush()
+        research = build_agent_report(session, "market_research")
+        assert research["status"] == "evidence_available"
+        assert research["analysis"]["metrics_summary"]["wildberries"]["average_price"] == 750
+        seo = build_agent_report(session, "seo_keywords")
+        assert seo["analysis"]["metrics_summary"]["wildberries"]["search_words_count"]["average"] == 25
+        promotion = build_agent_report(session, "promotion")
+        assert promotion["analysis"]["metrics_summary"]["wildberries"]["cards_with_external_ad_signal"] == 1
+        assert "ROAS" in " ".join(promotion["analysis"]["observations"])
+        pricing = build_agent_report(session, "pricing")
+        assert pricing["analysis"]["metrics_summary"]["wildberries"]["competitor_median_price"] == 750
