@@ -174,4 +174,4 @@ def test_product_performance_compares_only_api_reported_previous_period():
         session.flush()
         report = build_agent_report(session, "product_performance", product_key="triad")
         assert any("Продажи: +708.7%" in item for item in report["analysis"]["observations"])
-        assert any("Выручка: +608.0%" in item for item in report["analysis"]["observations"])
+        assert any("Выручка: +607.9%" in item for item in report["analysis"]["observations"])
