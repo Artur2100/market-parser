@@ -1,0 +1,36 @@
+name: MPSTATS one-SKU report probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run contract and unit tests
+        run: pytest -q
+      - name: Probe one product on WB and Ozon
+        env:
+          MPSTATS_API_TOKEN: ${{ secrets.MPSTATS_API_TOKEN }}
+        run: python -m app.mpstats.probe
+      - name: Upload probe response
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mpstats-one-sku-probe
+          path: data/mpstats_probe.json
+          if-no-files-found: warn
+          retention-days: 7
