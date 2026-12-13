@@ -90,6 +90,7 @@ def _chief_analysis(session: Session, product_key: str | None) -> dict:
 
     statuses = {}
     source_snapshot_ids = []
+    source_market_dataset_ids = []
     for agent_id, report in latest_by_agent.items():
         status = (report.evidence or {}).get("status", "unknown")
         statuses[status] = statuses.get(status, 0) + 1
@@ -97,6 +98,7 @@ def _chief_analysis(session: Session, product_key: str | None) -> dict:
             item.get("snapshot_id") for item in (report.evidence or {}).get("snapshots", [])
             if item.get("snapshot_id") is not None
         ] or [])
+        source_market_dataset_ids.extend((report.evidence or {}).get("market_dataset_ids", []))
 
     observations = [
         f"Собрано отчётов специалистов: {len(latest_by_agent)}.",
@@ -105,9 +107,12 @@ def _chief_analysis(session: Session, product_key: str | None) -> dict:
     ]
     if source_snapshot_ids:
         observations.append(f"В исходных отчётах использовано снимков данных: {len(set(source_snapshot_ids))}.")
+    if source_market_dataset_ids:
+        observations.append(f"В исходных отчётах использовано рыночных наборов: {len(set(source_market_dataset_ids))}.")
     return {
-        "status": "evidence_available" if source_snapshot_ids else "insufficient_data",
-        "metrics_summary": {"specialist_report_count": len(latest_by_agent), "statuses": statuses},
+        "status": "evidence_available" if (source_snapshot_ids or source_market_dataset_ids) else "insufficient_data",
+        "metrics_summary": {"specialist_report_count": len(latest_by_agent), "statuses": statuses,
+                            "market_dataset_count": len(set(source_market_dataset_ids))},
         "observations": observations,
         "recommendations": [],
     }
@@ -354,6 +359,21 @@ def build_agent_report(session: Session, agent_id: str, *, product_key: str | No
     market_analysis = _market_agent_analysis(session, agent_id, product_key)
     analysis = _chief_analysis(session, product_key) if agent_id == "chief_analyst" else (market_analysis or _specialist_analysis(agent_id, evidence))
     body = "\n".join(analysis["observations"]) or "Недостаточно подтверждённых данных для содержательного вывода."
+    market_dataset_ids = []
+    dataset_type = {
+        "competitor_intelligence": "competitors", "market_research": "competitors",
+        "seo_keywords": "competitors", "promotion": "competitors", "pricing": "competitors",
+        "product_discovery": "product_discovery",
+    }.get(agent_id)
+    if dataset_type:
+        latest_datasets = session.scalars(
+            select(MarketDataset).where(MarketDataset.dataset_type == dataset_type)
+            .order_by(MarketDataset.fetched_at.desc(), MarketDataset.id.desc())
+        ).all()
+        latest_by_market = {}
+        for dataset in latest_datasets:
+            latest_by_market.setdefault(dataset.marketplace, dataset)
+        market_dataset_ids = [dataset.id for dataset in latest_by_market.values()]
 
     return {
         "agent_id": agent_id,
@@ -368,6 +388,7 @@ def build_agent_report(session: Session, agent_id: str, *, product_key: str | No
             "snapshot_count": len(evidence),
             "numeric_metric_count": sum(len(item["metrics"]) for item in evidence),
             "snapshots": evidence,
+            "market_dataset_ids": market_dataset_ids,
         },
         "recommendations": analysis["recommendations"],
     }
