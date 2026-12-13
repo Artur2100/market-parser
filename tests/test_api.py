@@ -15,7 +15,7 @@ def clear_overrides():
 
 
 def _client_with_database():
-    from app.db.models import Base, AgentReport, MetricSnapshot, TrackedProduct
+    from app.db.models import Base, AgentReport, MarketDataset, MetricSnapshot, TrackedProduct
 
     engine = create_engine(
         "sqlite:///:memory:",
@@ -44,6 +44,14 @@ def _client_with_database():
         session.add(AgentReport(
             agent_id="product_performance", title="Тройчатка",
             body="Продажи: 10.", evidence={"status": "evidence_available"},
+        ))
+        session.add(MarketDataset(
+            marketplace="wildberries", dataset_type="competitors",
+            category_ref="1508", payload={"summary": {"competitor_count": 3}},
+        ))
+        session.add(MarketDataset(
+            marketplace="wildberries", dataset_type="product_discovery",
+            category_ref="1508", payload={"opportunities": [{"sku": "999"}]},
         ))
         session.commit()
     return TestClient(app), engine
@@ -81,6 +89,10 @@ def test_read_only_api_returns_products_status_and_saved_reports(monkeypatch):
     assert len(products) == 1 and products[0]["sku"] == "1899518734"
     reports = client.get("/api/v1/reports?agent_id=product_performance", headers=headers).json()
     assert len(reports) == 1 and reports[0]["evidence"]["status"] == "evidence_available"
+    competitors = client.get("/api/v1/competitors", headers=headers).json()
+    assert len(competitors) == 1 and competitors[0]["data"]["summary"]["competitor_count"] == 3
+    opportunities = client.get("/api/v1/opportunities", headers=headers).json()
+    assert opportunities[0]["data"]["opportunities"][0]["sku"] == "999"
     assert client.get("/api/v1/reports?limit=101", headers=headers).status_code == 422
     engine.dispose()
 
