@@ -41,7 +41,7 @@ a{color:var(--green)}@media(max-width:850px){.grid{grid-template-columns:repeat(
 <div>
 <section class="section"><h2>Товары и площадки</h2><div id="productsTable" class="muted">Загрузка…</div></section>
 <section class="section"><h2>Последние показатели</h2><div id="metricsTable" class="muted">Загрузка…</div></section>
-<section class="section"><h2>Последние отчёты</h2><div id="reportsList" class="reports"></div></section>
+<section class="section"><h2>Последние отчёты</h2><div id="reportsList" class="reports"></div></section><section class="section"><h2>Конкурентная разведка</h2><div id="competitorsList" class="reports"></div></section><section class="section"><h2>Product Hunter — новые товары</h2><div id="opportunitiesList" class="reports"></div></section>
 </div>
 <div>
 <section class="section"><h2>Аналитические агенты</h2><div id="agentsList" class="agent-list"></div></section>
@@ -66,7 +66,7 @@ async function connect(){
  if(!accessToken){$("message").textContent="Введите токен доступа.";return}
  $("message").textContent="Проверяю доступ…";
  try{
-  const [status,products,agents,reports,metrics]=await Promise.all([api("status"),api("products"),api("agents"),api("reports?limit=10"),api("metrics?limit=50")]);
+  const [status,products,agents,reports,metrics,competitors,opportunities]=await Promise.all([api("status"),api("products"),api("agents"),api("reports?limit=10"),api("metrics?limit=50"),api("competitors?limit=10"),api("opportunities?limit=10")]);
   $("productsCount").textContent=status.products;
   $("snapshotsCount").textContent=status.snapshots;
   $("reportsCount").textContent=status.agent_reports;
@@ -75,6 +75,8 @@ async function connect(){
   $("metricsTable").innerHTML=metrics.length?'<table><thead><tr><th>Товар</th><th>Площадка</th><th>Показатели</th></tr></thead><tbody>'+metrics.map(m=>'<tr><td>'+esc(m.product_name)+'</td><td>'+esc(m.marketplace)+'</td><td>'+Object.entries(m.metrics||{}).map(([k,v])=>esc(k)+': '+esc(v)).join('<br>')+'</td></tr>').join("")+'</tbody></table>':'<div class="empty">Снимков с нормализованными показателями пока нет.</div>';
   $("agentsList").innerHTML=agents.map(a=>'<div class="agent"><span>'+esc(a.name||a.id)+'</span><span class="pill">'+(a.enabled?"Включён":"Отключён")+'</span></div>').join("");
   $("reportsList").innerHTML=reports.length?reports.map(r=>'<article class="report"><div><strong>'+esc(r.title||r.agent_id)+'</strong> <span class="pill">'+esc(r.agent_id)+'</span></div><div class="muted">'+esc(date(r.created_at))+'</div><p>'+esc(r.body)+'</p></article>').join(""):'<div class="empty">Сохранённых отчётов пока нет.</div>';
+  $("competitorsList").innerHTML=competitors.length?competitors.map(item=>{const s=(item.data||{}).summary||{};return '<article class="report"><strong>'+esc(item.marketplace.toUpperCase())+'</strong><div class="muted">'+esc(item.category_ref)+' · '+esc(date(item.fetched_at))+'</div><p>Карточек: '+esc(s.products_analyzed??"—")+' · Конкурентов: '+esc(s.competitor_count??"—")+' · Выручка выборки: '+esc(s.market_revenue??"—")+' ₽</p></article>'}).join(""):'<div class="empty">Скан категории ещё не запускался.</div>';
+  $("opportunitiesList").innerHTML=opportunities.length?opportunities.map(item=>{const list=(item.data||{}).opportunities||[];return '<article class="report"><strong>'+esc(item.marketplace.toUpperCase())+'</strong><div class="muted">'+esc(date(item.fetched_at))+'</div>'+list.slice(0,5).map(p=>'<p>'+esc(p.name)+' · SKU '+esc(p.sku)+' · продажи '+esc(p.sales)+' · выручка '+esc(p.revenue)+' ₽ · оценка '+esc(p.opportunity_score)+'/100 · маржа: '+esc(p.margin_status)+'</p>').join("")+'</article>'}).join(""):'<div class="empty">Новые товарные возможности пока не собраны.</div>';
   $("sourceNote").textContent=status.snapshots?"В базе есть сохранённые снимки. Состав и период данных уточняйте в отчётах.":"Нет снимков MPSTATS. Подключение токена само по себе не загружает аналитику.";
   $("dashboard").classList.remove("hide");$("connection").textContent="Подключено";$("message").textContent="Данные успешно загружены.";
  }catch(error){accessToken="";$("dashboard").classList.add("hide");$("connection").textContent="Нет доступа";$("message").textContent="Не удалось подключиться: "+error.message}
