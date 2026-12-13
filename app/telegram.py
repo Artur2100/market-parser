@@ -15,7 +15,7 @@ COMMANDS = {
     "/help": (
         "Команды: /status — состояние базы; /products — отслеживаемые SKU; "
         "/agents — роли; /reports — последние отчёты; /competitors — конкуренты; "
-        "/opportunities — Product Hunter. Команды только читают данные и не расходуют квоту MPSTATS."
+        "/opportunities — Product Hunter; /scan_wb и /scan_ozon — ручной скан одной категории (по одному запросу MPSTATS)."
     ),
 }
 
@@ -124,6 +124,20 @@ def handle_command(update: dict[str, Any], owner_chat_id: int | str, *, engine_f
         from app.db.database import make_engine
         engine_factory = make_engine
     from sqlalchemy.orm import Session
+    if command in {"/scan_wb", "/scan_ozon"}:
+        from app.intelligence.scan import run_category_scan
+        marketplace = "wildberries" if command == "/scan_wb" else "ozon"
+        try:
+            result = run_category_scan(marketplace=marketplace, execute=True, limit=100)
+            return int(chat_id), (
+                f"Скан {marketplace.upper()} завершён. Карточек: {result['rows_received']}; "
+                f"конкурентов: {result['competitor_count']}; "
+                f"товарных кандидатов: {result['opportunity_count']}."
+            )
+        except Exception as exc:
+            # Do not expose server responses, tokens, or request details to chat.
+            log.error("Ручной скан %s завершился ошибкой типа %s", marketplace, type(exc).__name__)
+            return int(chat_id), f"Скан {marketplace.upper()} не выполнен. Проверь квоту и журнал сервиса."
     engine = engine_factory()
     try:
         with Session(engine) as session:
