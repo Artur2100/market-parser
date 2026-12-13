@@ -1,0 +1,91 @@
+from datetime import date
+
+from sqlalchemy import create_engine, func, select
+from sqlalchemy.orm import Session
+
+from app.db.models import Base, IngestionRun, MetricSnapshot, TrackedProduct
+from app.mpstats import ingest
+
+
+def _prepared_db(tmp_path, monkeypatch):
+    db_path = tmp_path / "ingest.db"
+    url = f"sqlite:///{db_path}"
+    engine = create_engine(url)
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        session.add(TrackedProduct(
+            product_key="triad", name="Тройчатка", marketplace="wildberries",
+            sku="1899518734", product_url="https://example.test/wb",
+        ))
+        session.commit()
+    engine.dispose()
+    monkeypatch.setattr(ingest, "make_engine", lambda: create_engine(url))
+    return url
+
+
+def test_ingest_defaults_to_dry_run_without_constructing_api_client(tmp_path, monkeypatch):
+    _prepared_db(tmp_path, monkeypatch)
+
+    class ForbiddenClient:
+        def __init__(self):
+            raise AssertionError("dry-run must not initialize MPSTATS client")
+
+    monkeypatch.setattr(ingest, "MPStatsClient", ForbiddenClient)
+    result = ingest.run_ingestion(product_key="triad", marketplace="wildberries")
+
+    assert result["status"] == "dry_run"
+    assert result["sku"] == "1899518734"
+    assert result["live_request"] is False
+
+
+def test_execute_ingests_exactly_one_sku_and_persists_report(tmp_path, monkeypatch):
+    url = _prepared_db(tmp_path, monkeypatch)
+    calls = []
+
+    class FakeClient:
+        def __init__(self):
+            pass
+
+        def sku_report(self, marketplace, sku, report, **kwargs):
+            calls.append((marketplace, sku, report, kwargs))
+            return [{"sales": 4, "revenue": 1200, "source_extra": "preserved"}]
+
+    monkeypatch.setattr(ingest, "MPStatsClient", FakeClient)
+    result = ingest.run_ingestion(
+        product_key="triad", marketplace="wildberries", execute=True
+    )
+
+    assert result["status"] == "success"
+    assert result["records_received"] == 1
+    assert len(calls) == 1
+    assert calls[0][0:3] == ("wildberries", "1899518734", "full")
+    assert calls[0][3]["d1"] == date.today().replace(day=date.today().day) - __import__("datetime").timedelta(days=30)
+
+    engine = create_engine(url)
+    try:
+        with Session(engine) as session:
+            assert session.scalar(select(func.count()).select_from(MetricSnapshot)) == 1
+            snapshot = session.scalar(select(MetricSnapshot))
+            assert snapshot.payload["normalized"]["metrics"]["sales"] == 4
+            assert snapshot.payload["normalized"]["raw_payload"][0]["source_extra"] == "preserved"
+            run = session.scalar(select(IngestionRun))
+            assert run.status == "success"
+            assert run.records_received == 1
+    finally:
+        engine.dispose()
+
+
+def test_ingest_rejects_untracked_product_without_api_call(tmp_path, monkeypatch):
+    _prepared_db(tmp_path, monkeypatch)
+
+    class ForbiddenClient:
+        def __init__(self):
+            raise AssertionError("must validate product before API client")
+
+    monkeypatch.setattr(ingest, "MPStatsClient", ForbiddenClient)
+    try:
+        ingest.run_ingestion(product_key="unknown", marketplace="wildberries", execute=True)
+    except ValueError as exc:
+        assert "No tracked listing" in str(exc)
+    else:
+        raise AssertionError("unknown product must be rejected")
