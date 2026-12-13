@@ -198,6 +198,8 @@ def _market_agent_analysis(session: Session, agent_id: str, product_key: str | N
         latest = {}
         for row in rows:
             latest.setdefault(row.marketplace, row)
+        if not latest and agent_id == "pricing":
+            return None
         if not latest:
             return {
                 "status": "insufficient_data", "metrics_summary": {},
@@ -273,6 +275,15 @@ def _market_agent_analysis(session: Session, agent_id: str, product_key: str | N
                         mid = len(prices) // 2
                         median = prices[mid] if len(prices) % 2 else (prices[mid - 1] + prices[mid]) / 2
                         summary[market] = {"competitor_price_count": len(prices), "competitor_median_price": round(median, 2), "competitor_min_price": min(prices), "competitor_max_price": max(prices)}
+                    own_prices = {}
+                    for snapshot, product in _latest_snapshots(session, product_key):
+                        metric = _extract_metrics(snapshot).get("price")
+                        if metric is not None:
+                            own_prices.setdefault(product.marketplace, []).append(metric)
+                    summary[market]["own_price_by_marketplace"] = {
+                        key: {"latest": values[0], "min": min(values), "max": max(values)}
+                        for key, values in own_prices.items()
+                    }
                     observations.append(
                         f"{market}: медиана цен выборки конкурентов {summary.get(market, {}).get('competitor_median_price', 'н/д')} ₽."
                     )
