@@ -86,7 +86,9 @@ def status(session: Session = Depends(get_session)):
             "products": session.scalar(select(func.count()).select_from(TrackedProduct)) or 0,
             "snapshots": session.scalar(select(func.count()).select_from(MetricSnapshot)) or 0,
             "agent_reports": session.scalar(select(func.count()).select_from(AgentReport)) or 0,
+            "market_datasets": session.scalar(select(func.count()).select_from(MarketDataset)) or 0,
             "last_snapshot_at": _iso(session.scalar(select(func.max(MetricSnapshot.fetched_at)))),
+            "last_market_scan_at": _iso(session.scalar(select(func.max(MarketDataset.fetched_at)))),
         }
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=503, detail="Database unavailable or not initialized") from exc
