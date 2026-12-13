@@ -105,3 +105,15 @@ def test_product_hunter_ignores_irrelevant_category_items():
         rows, tracked_skus=set(), relevant_keywords={"чага", "кора", "трав"},
     )
     assert [item["sku"] for item in result] == ["42"]
+
+
+def test_product_hunter_calculates_growth_from_real_sales_graph():
+    result = discover_product_opportunities(
+        [{
+            "id": 51, "name": "Чага березовая", "sales": 210, "revenue": 10000,
+            "sales_graph": [10] * 7 + [20] * 7 + [30] * 7 + [40] * 7,
+        }],
+        tracked_skus=set(), relevant_keywords={"чага"},
+    )
+    assert result[0]["growth_percent"] == 100
+    assert result[0]["growth_basis"] == "last_7_days_vs_previous_7_days"
