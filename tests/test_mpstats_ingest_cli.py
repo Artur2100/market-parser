@@ -44,6 +44,10 @@ def test_execute_ingests_exactly_one_sku_and_persists_report(tmp_path, monkeypat
         def __init__(self):
             pass
 
+        def account_limits(self):
+            return {"available_wb_external": 75, "use_wb_external": 0,
+                    "available_ozon_external": 75, "use_ozon_external": 0}
+
         def sku_report(self, marketplace, sku, report, **kwargs):
             calls.append((marketplace, sku, report, kwargs))
             return [{"sales": 4, "revenue": 1200, "source_extra": "preserved"}]
@@ -99,6 +103,9 @@ def test_api_failure_marks_ingestion_run_failed_without_saving_report(tmp_path, 
         def __init__(self):
             pass
 
+        def account_limits(self):
+            return {"available_wb_external": 75, "use_wb_external": 0}
+
         def sku_report(self, *args, **kwargs):
             raise MPStatsAPIError(403, "authentication or plan access denied")
 
@@ -121,3 +128,25 @@ def test_api_failure_marks_ingestion_run_failed_without_saving_report(tmp_path, 
             assert run.error_message == "Ingestion failed (MPStatsAPIError)"
     finally:
         engine.dispose()
+
+
+
+def test_ingest_stops_before_report_when_marketplace_quota_is_empty(tmp_path, monkeypatch):
+    url = _prepared_db(tmp_path, monkeypatch)
+    calls = []
+
+    class EmptyQuotaClient:
+        def account_limits(self):
+            return {"available_wb_external": 75, "use_wb_external": 75}
+        def sku_report(self, *args, **kwargs):
+            calls.append((args, kwargs))
+            raise AssertionError("report call must not happen with empty quota")
+
+    monkeypatch.setattr(ingest, "MPStatsClient", EmptyQuotaClient)
+    try:
+        ingest.run_ingestion(product_key="triad", marketplace="wildberries", execute=True)
+    except RuntimeError as exc:
+        assert "Insufficient wildberries external quota" in str(exc)
+    else:
+        raise AssertionError("empty quota must stop ingestion")
+    assert calls == []
