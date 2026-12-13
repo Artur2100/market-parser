@@ -111,6 +111,50 @@ def products(session: Session = Depends(get_session)):
         raise HTTPException(status_code=503, detail="Database unavailable or not initialized") from exc
 
 
+@api.get("/metrics")
+def metrics(product_key: str | None = None, limit: int = 50, session: Session = Depends(get_session)):
+    """Return latest stored metric snapshots; never triggers marketplace requests."""
+    if not 1 <= limit <= 200:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 200")
+    try:
+        query = (
+            select(MetricSnapshot, TrackedProduct)
+            .join(TrackedProduct, MetricSnapshot.product_id == TrackedProduct.id)
+            .order_by(MetricSnapshot.fetched_at.desc(), MetricSnapshot.id.desc())
+        )
+        if product_key:
+            query = query.where(TrackedProduct.product_key == product_key)
+        rows = session.execute(query).all()
+        latest = []
+        seen = set()
+        for snapshot, product in rows:
+            identity = (product.id, snapshot.source, snapshot.report_name)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            payload = snapshot.payload if isinstance(snapshot.payload, dict) else {}
+            normalized = payload.get("normalized", {})
+            metric_values = normalized.get("metrics", {}) if isinstance(normalized, dict) else {}
+            latest.append({
+                "snapshot_id": snapshot.id,
+                "product_key": product.product_key,
+                "product_name": product.name,
+                "marketplace": product.marketplace,
+                "sku": product.sku,
+                "source": snapshot.source,
+                "report_name": snapshot.report_name,
+                "period_start": snapshot.period_start,
+                "period_end": snapshot.period_end,
+                "fetched_at": _iso(snapshot.fetched_at),
+                "metrics": metric_values if isinstance(metric_values, dict) else {},
+            })
+            if len(latest) >= limit:
+                break
+        return latest
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="Database unavailable or not initialized") from exc
+
+
 @api.get("/agents")
 def agents():
     return [
