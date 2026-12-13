@@ -110,8 +110,20 @@ def discover_product_opportunities(
         price = _number(row, "final_price", "price")
         previous_sales = _number(row, "sales_prev", "previous_sales")
         growth = None
+        growth_basis = None
         if previous_sales is not None and previous_sales > 0:
             growth = (sales - previous_sales) / previous_sales * 100
+            growth_basis = "api_previous_period"
+        else:
+            graph = row.get("sales_graph")
+            if isinstance(graph, list) and len(graph) >= 14 and all(
+                isinstance(value, (int, float)) and not isinstance(value, bool) for value in graph
+            ):
+                previous_window = sum(graph[-14:-7]) / 7
+                latest_window = sum(graph[-7:]) / 7
+                if previous_window > 0:
+                    growth = (latest_window - previous_window) / previous_window * 100
+                    growth_basis = "last_7_days_vs_previous_7_days"
         candidates.append({
             "sku": sku,
             "name": name,
@@ -122,6 +134,7 @@ def discover_product_opportunities(
             "revenue": revenue,
             "price_rub": price,
             "growth_percent": round(growth, 2) if growth is not None else None,
+            "growth_basis": growth_basis,
             "raw_evidence": row,
         })
     if not candidates:
