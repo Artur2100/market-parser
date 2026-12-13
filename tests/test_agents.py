@@ -145,3 +145,19 @@ def test_market_research_seo_promotion_and_pricing_agents_use_category_evidence(
         assert "ROAS" in " ".join(promotion["analysis"]["observations"])
         pricing = build_agent_report(session, "pricing")
         assert pricing["analysis"]["metrics_summary"]["wildberries"]["competitor_median_price"] == 750
+
+
+def test_chief_analyst_recognizes_market_dataset_evidence():
+    engine, session = _session_with_snapshot()
+    with session:
+        session.add(MarketDataset(
+            marketplace="wildberries", dataset_type="competitors",
+            category_ref="1508",
+            payload={"summary": {"products_analyzed": 100, "competitor_count": 20, "market_revenue": 50000}, "rows": []},
+        ))
+        session.flush()
+        run_agent(session, "competitor_intelligence")
+        chief = build_agent_report(session, "chief_analyst")
+        assert chief["status"] == "evidence_available"
+        assert chief["analysis"]["metrics_summary"]["market_dataset_count"] == 1
+        assert any("рыночных наборов: 1" in item for item in chief["analysis"]["observations"])
