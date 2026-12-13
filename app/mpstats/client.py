@@ -63,7 +63,7 @@ class MPStatsClient:
                     continue
                 raise MPStatsAPIError(response.status_code, "MPSTATS server error")
             if not response.ok:
-                raise MPStatsAPIError(response.status_code, "request rejected; check endpoint parameters")
+                raise MPStatsAPIError(response.status_code, _safe_error_message(response))
             return _safe_json(response)
         raise MPStatsAPIError(0, "request failed")
 
@@ -148,6 +148,22 @@ def _retry_seconds(value: str | None) -> float | None:
         return max(0.0, float(value))
     except (TypeError, ValueError):
         return None
+
+def _safe_error_message(response) -> str:
+    """Expose only short structured API validation details, never headers or tokens."""
+    try:
+        payload = response.json()
+    except ValueError:
+        return "request rejected; check endpoint parameters"
+    if isinstance(payload, dict):
+        for key in ("message", "detail", "error", "errors", "title"):
+            value = payload.get(key)
+            if isinstance(value, (str, int, float)):
+                return str(value)[:500]
+            if isinstance(value, (list, dict)):
+                return str(value)[:500]
+    return "request rejected; check endpoint parameters"
+
 
 def _safe_json(response):
     try:
