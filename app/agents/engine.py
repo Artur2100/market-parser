@@ -11,11 +11,19 @@ from app.db.models import AgentReport, MarketDataset, MetricSnapshot, TrackedPro
 from app.intelligence.economics import UnitCost, calculate_unit_economics, missing_cost_fields
 
 
-NUMERIC_KEYS = ("sales", "revenue", "price", "stock", "rating", "reviews")
+NUMERIC_KEYS = (
+    "sales", "revenue", "sales_prev", "revenue_prev", "sales_estimated",
+    "revenue_estimated", "price", "stock", "stock_fbo", "stock_fbs",
+    "rating", "reviews", "discount_percent", "commission_fbo_percent",
+    "commission_fbs_percent", "purchase_cost", "sales_avg_per_day",
+    "revenue_avg_per_day", "sales_avg_with_stock", "revenue_avg_with_stock",
+    "days_in_stock", "lost_profit", "lost_profit_percent", "sales_top_percent",
+    "spp_avg_percent", "ad_post_count", "ad_direct", "ad_external_seo",
+)
 SPECIALIST_KEYS = {
-    "product_performance": ("sales", "revenue", "rating", "reviews", "price", "stock"),
-    "pricing": ("price",),
-    "inventory": ("stock", "sales"),
+    "product_performance": ("sales", "revenue", "sales_prev", "revenue_prev", "rating", "reviews", "price", "stock"),
+    "pricing": ("price", "discount_percent", "commission_fbo_percent", "commission_fbs_percent"),
+    "inventory": ("stock", "stock_fbo", "stock_fbs", "sales", "sales_avg_per_day"),
     "reviews": ("rating", "reviews"),
     "data_quality": NUMERIC_KEYS,
 }
@@ -159,7 +167,17 @@ def _specialist_analysis(agent_id: str, evidence: list[dict]) -> dict:
         for key in ("sales", "revenue", "rating", "reviews"):
             if key in metrics_summary:
                 observations.append(f"{key}: последнее сохранённое значение {metrics_summary[key]['latest']}.")
-        observations.append("Снимки не образуют сопоставимый временной ряд автоматически; изменение к предыдущему периоду не заявляется.")
+        for current_key, previous_key, label in (
+            ("sales", "sales_prev", "Продажи"),
+            ("revenue", "revenue_prev", "Выручка"),
+        ):
+            if current_key in metrics_summary and previous_key in metrics_summary:
+                current = metrics_summary[current_key]["latest"]
+                previous = metrics_summary[previous_key]["latest"]
+                if previous > 0:
+                    change = (current - previous) / previous * 100
+                    observations.append(f"{label}: {change:+.1f}% к предыдущему периоду MPSTATS.")
+        observations.append("Сравнение с предыдущим периодом выполняется только по полям sales_prev/revenue_prev, возвращённым MPSTATS.")
     elif agent_id == "pricing":
         by_marketplace = {}
         for item in usable:
