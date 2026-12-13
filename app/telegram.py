@@ -15,7 +15,8 @@ COMMANDS = {
     "/help": (
         "Команды: /status — состояние базы; /products — отслеживаемые SKU; "
         "/agents — роли; /reports — последние отчёты; /competitors — конкуренты; "
-        "/opportunities — Product Hunter; /scan_wb и /scan_ozon — ручной скан одной категории (по одному запросу MPSTATS)."
+        "/opportunities — Product Hunter; /run_agents — сформировать отчёты агентов; "
+        "/scan_wb и /scan_ozon — ручной скан одной категории (по одному запросу MPSTATS)."
     ),
 }
 
@@ -124,6 +125,21 @@ def handle_command(update: dict[str, Any], owner_chat_id: int | str, *, engine_f
         from app.db.database import make_engine
         engine_factory = make_engine
     from sqlalchemy.orm import Session
+    if command == "/run_agents":
+        from app.agents.engine import run_enabled_agents
+        engine = engine_factory()
+        try:
+            from sqlalchemy.orm import Session
+            with Session(engine) as session:
+                reports = run_enabled_agents(session)
+                session.commit()
+                ready = sum(1 for report in reports if (report.evidence or {}).get("analysis", {}).get("status") == "evidence_available")
+                return int(chat_id), f"Агенты завершили работу: {len(reports)} отчётов; с доступными данными: {ready}."
+        except Exception as exc:
+            log.error("Запуск агентов завершился ошибкой типа %s", type(exc).__name__)
+            return int(chat_id), "Не удалось сформировать отчёты агентов. Проверь журнал сервиса."
+        finally:
+            engine.dispose()
     if command in {"/scan_wb", "/scan_ozon"}:
         from app.intelligence.scan import run_category_scan
         marketplace = "wildberries" if command == "/scan_wb" else "ozon"
