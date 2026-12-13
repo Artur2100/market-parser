@@ -85,11 +85,13 @@ def discover_product_opportunities(
     rows: list[dict], *, tracked_skus: set[str], own_seller_names: set[str] | None = None,
     cost_by_sku: dict[str, dict] | None = None,
     excluded_keywords: set[str] | None = None,
+    relevant_keywords: set[str] | None = None,
 ) -> list[dict]:
     """Rank untracked category products; never infer margin without complete costs."""
     tracked = {str(sku) for sku in tracked_skus}
     own = _own_identities(own_seller_names)
     excluded = [word.casefold().replace("ё", "е").strip() for word in (excluded_keywords or set()) if word.strip()]
+    relevant = [word.casefold().replace("ё", "е").strip() for word in (relevant_keywords or set()) if word.strip()]
     costs = cost_by_sku or {}
     candidates = []
     for row in rows:
@@ -100,6 +102,7 @@ def discover_product_opportunities(
             not sku or sku in tracked
             or _normalized_identity(_identity(row)) in own
             or any(keyword in normalized_name for keyword in excluded)
+            or (relevant and not any(keyword in normalized_name for keyword in relevant))
         ):
             continue
         sales = _number(row, "sales", "orders") or 0.0
