@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.agents.registry import AGENTS
 from app.db.database import make_engine
-from app.db.models import AgentReport, MetricSnapshot, TrackedProduct
+from app.db.models import AgentReport, MarketDataset, MetricSnapshot, TrackedProduct
 
 app = FastAPI(
     title="MPSTATS AI Intelligence API",
@@ -153,6 +153,46 @@ def metrics(product_key: str | None = None, limit: int = 50, session: Session = 
         return latest
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=503, detail="Database unavailable or not initialized") from exc
+
+
+@api.get("/competitors")
+def competitors(marketplace: str | None = None, limit: int = 20, session: Session = Depends(get_session)):
+    """Return saved competitor scans; this endpoint never spends MPSTATS quota."""
+    if not 1 <= limit <= 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    if marketplace and marketplace not in {"wildberries", "ozon"}:
+        raise HTTPException(status_code=422, detail="marketplace must be wildberries or ozon")
+    query = select(MarketDataset).where(
+        MarketDataset.dataset_type == "competitors"
+    ).order_by(MarketDataset.fetched_at.desc(), MarketDataset.id.desc())
+    if marketplace:
+        query = query.where(MarketDataset.marketplace == marketplace)
+    rows = session.scalars(query.limit(limit)).all()
+    return [{
+        "id": item.id, "marketplace": item.marketplace,
+        "category_ref": item.category_ref, "fetched_at": _iso(item.fetched_at),
+        "data": item.payload,
+    } for item in rows]
+
+
+@api.get("/opportunities")
+def opportunities(marketplace: str | None = None, limit: int = 20, session: Session = Depends(get_session)):
+    """Return saved Product Hunter results; this endpoint never spends MPSTATS quota."""
+    if not 1 <= limit <= 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    if marketplace and marketplace not in {"wildberries", "ozon"}:
+        raise HTTPException(status_code=422, detail="marketplace must be wildberries or ozon")
+    query = select(MarketDataset).where(
+        MarketDataset.dataset_type == "product_discovery"
+    ).order_by(MarketDataset.fetched_at.desc(), MarketDataset.id.desc())
+    if marketplace:
+        query = query.where(MarketDataset.marketplace == marketplace)
+    rows = session.scalars(query.limit(limit)).all()
+    return [{
+        "id": item.id, "marketplace": item.marketplace,
+        "category_ref": item.category_ref, "fetched_at": _iso(item.fetched_at),
+        "data": item.payload,
+    } for item in rows]
 
 
 @api.get("/agents")
