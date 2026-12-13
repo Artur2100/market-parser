@@ -31,9 +31,9 @@ The report paths and parameters in `MPStatsClient.sku_report` follow the MPSTATS
 ## Controlled live probe
 A separate manual GitHub Actions workflow `.github/workflows/mpstats-probe.yml` is available. It:
 1. Runs all unit and contract tests.
-2. Reads the first configured product (Крапива) only.
+2. Selects **Тройчатка** explicitly by product name from the tracked catalog.
 3. Checks current quota and stops unless at least three calls remain.
-4. Requests exactly one WB `full` report and one Ozon `full` report.
+4. Requests exactly one WB `full` report and one Ozon `full` report for Тройчатка.
 5. Saves the response as a short-lived workflow artifact for schema inspection.
 
 It does not iterate over all five products. Do not schedule or bulk-run this workflow. The live report probe has not yet been executed; only connectivity/quota access has been verified.
