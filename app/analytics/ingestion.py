@@ -1,9 +1,34 @@
-"""Persist MPSTATS responses as immutable, source-attributed snapshots."""
-from datetime import date
+"""Persist MPSTATS responses and track ingestion-run lifecycle."""
+from datetime import date, datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from app.db.models import MetricSnapshot
+from app.db.models import IngestionRun, MetricSnapshot
 from app.analytics.normalize import normalize_report
+
+
+def start_ingestion_run(session: Session, *, source: str = "mpstats") -> IngestionRun:
+    run = IngestionRun(source=source, status="running", records_received=0)
+    session.add(run)
+    session.flush()
+    return run
+
+
+def finish_ingestion_run(
+    session: Session, run: IngestionRun, *, records_received: int = 0,
+    error: Exception | None = None,
+) -> IngestionRun:
+    """Close a run; persist only a sanitized error class, never request details."""
+    run.finished_at = datetime.now(timezone.utc)
+    run.records_received = max(0, int(records_received))
+    if error is None:
+        run.status = "success"
+        run.error_message = None
+    else:
+        run.status = "failed"
+        run.error_message = f"Ingestion failed ({type(error).__name__})"
+    session.flush()
+    return run
+
 
 def persist_report(
     session: Session, *, product_id: int, marketplace: str, report_name: str,
