@@ -1,0 +1,39 @@
+# Product catalog for «Алтайский уезд».
+# Marketplace URLs are retained as source links.
+# SKU is the numeric catalog/product ID from the marketplace URL.
+products:
+  - key: nettle
+    name: "Крапива"
+    wildberries_sku: "1902946232"
+    wildberries_url: "https://www.wildberries.ru/catalog/1902946232/detail.aspx?size=3314970274"
+    ozon_sku: "5421063130"
+    ozon_url: "https://www.ozon.ru/product/krapiva-sushenaya-trava-50g-dlya-zhkt-podderzhka-urovnya-zheleza-i-ferritina-travyanoy-sbor-5421063130/"
+    weight_g: 50
+  - key: triad
+    name: "Тройчатка"
+    wildberries_sku: "1899518734"
+    wildberries_url: "https://www.wildberries.ru/catalog/1899518734/detail.aspx?size=3309487152"
+    ozon_sku: "4648986046"
+    ozon_url: "https://www.ozon.ru/product/troychatka-100g-antiparazitarnyy-sbor-trav-fitosbor-ot-glistov-i-parazitov-ochishchenie-organizma-4648986046/"
+    weight_g: 50
+  - key: aspen_bark
+    name: "Кора осины молотая"
+    wildberries_sku: "1908571731"
+    wildberries_url: "https://www.wildberries.ru/catalog/1908571731/detail.aspx?size=3324357033"
+    ozon_sku: "4558902052"
+    ozon_url: "https://www.ozon.ru/product/kora-osiny-molotaya-100g-fitomuka-ot-parazitov-i-glistov-snizhenie-sahara-immunitet-detoks-4558902052/"
+    weight_g: 100
+  - key: tansy
+    name: "Пижма"
+    wildberries_sku: "1908340371"
+    wildberries_url: "https://www.wildberries.ru/catalog/1908340371/detail.aspx?size=3323916417"
+    ozon_sku: "5543515075"
+    ozon_url: "https://www.ozon.ru/product/pizhma-trava-sushenaya-ot-glistov-zhelchegonnyy-sbor-100g-5543515075/"
+    weight_g: 100
+  - key: birch_chaga
+    name: "Чага берёзовая"
+    wildberries_sku: "1908887586"
+    wildberries_url: "https://www.wildberries.ru/catalog/1908887586/detail.aspx?size=3324922241"
+    ozon_sku: "4590523833"
+    ozon_url: "https://www.ozon.ru/product/chaga-berezovaya-droblenaya-100g-berezovyy-grib-dlya-immuniteta-antioksidant-fitochay-4590523833/"
+    weight_g: 100

@@ -1,0 +1,58 @@
+project:
+  name: "MPSTATS AI Intelligence"
+  brand: "Алтайский уезд"
+  marketplaces:
+    - wildberries
+    - ozon
+  timezone: "Asia/Barnaul"
+  currency: "RUB"
+
+agents:
+  - id: chief_analyst
+    name: "Главный аналитик"
+    role: "Координирует специалистов, проверяет доказательность выводов и формирует приоритетный план действий."
+    enabled: true
+  - id: market_research
+    name: "Аналитик рынка"
+    role: "Анализирует категории, спрос, сезонность и динамику ниш."
+    enabled: true
+  - id: competitor_intelligence
+    name: "Аналитик конкурентов"
+    role: "Отслеживает ассортимент, цены, позиции и изменения конкурентных карточек."
+    enabled: true
+  - id: seo_keywords
+    name: "SEO-аналитик"
+    role: "Исследует поисковые запросы, видимость и позиции при наличии соответствующих данных API."
+    enabled: true
+  - id: pricing
+    name: "Аналитик цен"
+    role: "Сравнивает ценовые диапазоны и рассчитывает сценарии цены."
+    enabled: true
+  - id: inventory
+    name: "Планировщик запасов"
+    role: "Оценивает риск дефицита по нашим остаткам и динамике спроса."
+    enabled: true
+  - id: product_discovery
+    name: "Поиск новых товаров"
+    role: "Ищет перспективные товарные направления и ранжирует их по прозрачным критериям."
+    enabled: true
+  - id: product_performance
+    name: "Аналитик наших товаров"
+    role: "Отслеживает показатели пяти текущих товаров бренда на WB и Ozon."
+    enabled: true
+  - id: reviews
+    name: "Аналитик отзывов"
+    role: "Выделяет повторяющиеся темы в доступных отзывах и рейтингах."
+    enabled: true
+  - id: promotion
+    name: "Аналитик продвижения"
+    role: "Анализирует рекламные показатели только при наличии соответствующего доступа."
+    enabled: true
+  - id: unit_economics
+    name: "Финансовый аналитик"
+    role: "Считает экономику наших товаров по подтверждённым расходам и тарифам."
+    enabled: true
+  - id: data_quality
+    name: "Контроль качества данных"
+    role: "Проверяет свежесть, полноту, пропуски и аномалии данных."
+    enabled: true

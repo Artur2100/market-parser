@@ -1,7 +1,21 @@
 name: Daily market scan
 
+# Manual MPSTATS actions are explicitly selected in workflow_dispatch; all category scans are quota-checked and bounded.
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "Choose a safe manual action"
+        required: true
+        type: choice
+        default: connectivity
+        options:
+          - connectivity
+          - probe_troychatka
+          - scan_wb_category
+          - scan_ozon_category
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   schedule:
@@ -24,13 +38,51 @@ jobs:
           cache: pip
       - name: Install dependencies
         run: pip install -r requirements.txt
+      - name: Run unit tests
+        run: pytest -q
+      - name: Validate Docker Compose configuration
+        env:
+          POSTGRES_PASSWORD: ci-only-not-a-real-secret
+          API_ACCESS_TOKEN: ci-only-token-not-for-production-123456
+        run: docker compose config --quiet
+      - name: Build API container image
+        run: docker build --tag market-parser-api:ci .
+      - name: Check MPSTATS API connection
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'connectivity'
+        env:
+          MPSTATS_API_TOKEN: ${{ secrets.MPSTATS_API_TOKEN }}
+        run: python -m app.mpstats.cli
+      - name: Probe exactly Troychatka on WB and Ozon
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'probe_troychatka'
+        env:
+          MPSTATS_API_TOKEN: ${{ secrets.MPSTATS_API_TOKEN }}
+        run: python -m app.mpstats.probe
+      - name: Scan one bounded WB category
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'scan_wb_category'
+        env:
+          MPSTATS_API_TOKEN: ${{ secrets.MPSTATS_API_TOKEN }}
+        run: python -m app.intelligence.scan --marketplace wildberries --limit 100 --execute
+      - name: Scan one bounded Ozon category
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'scan_ozon_category'
+        env:
+          MPSTATS_API_TOKEN: ${{ secrets.MPSTATS_API_TOKEN }}
+        run: python -m app.intelligence.scan --marketplace ozon --limit 100 --execute
+      - name: Upload category scan results
+        if: always() && github.event_name == 'workflow_dispatch' && (inputs.mode == 'scan_wb_category' || inputs.mode == 'scan_ozon_category')
+        uses: actions/upload-artifact@v4
+        with:
+          name: category-market-scan
+          path: data/*_market_scan.json
+          if-no-files-found: warn
+          retention-days: 7
       - name: Run scan and notify Telegram
+        if: (github.event_name == 'schedule') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python -m app
       - name: Upload scan results
-        if: always()
+        if: always() && github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: market-scan-results
@@ -39,3 +91,11 @@ jobs:
             data/run_summary.json
           if-no-files-found: warn
           retention-days: 14
+      - name: Upload Troychatka probe response
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.mode == 'probe_troychatka'
+        uses: actions/upload-artifact@v4
+        with:
+          name: troychatka-mpstats-probe
+          path: data/mpstats_probe.json
+          if-no-files-found: warn
+          retention-days: 7
