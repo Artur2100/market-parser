@@ -10,4 +10,4 @@ def test_initial_migration_creates_schema(tmp_path):
     engine = create_engine(f"sqlite:///{db_path}")
     tables = set(inspect(engine).get_table_names())
     assert {"tracked_products", "metric_snapshots", "ingestion_runs",
-            "agent_reports", "recommendations", "alembic_version"} <= tables
+            "agent_reports", "recommendations", "market_datasets", "alembic_version"} <= tables
