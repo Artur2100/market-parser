@@ -135,7 +135,7 @@ python -m app.agents.cli --agent product_performance --product-key triad
 
 ## Личный Telegram-бот
 
-В Compose есть отдельный профиль `telegram`. Он отвечает только chat ID из `TELEGRAM_CHAT_ID`; команды `/status`, `/products`, `/agents`, `/reports`, `/competitors`, `/opportunities` читают сохранённую базу. Команды `/scan_wb` и `/scan_ozon` запускают только по одному ограниченному категорийного запросу с предварительной проверкой квоты:
+В Compose есть отдельный профиль `telegram`. Он отвечает только chat ID из `TELEGRAM_CHAT_ID`; команды `/status`, `/products`, `/agents`, `/reports`, `/competitors`, `/opportunities` читают сохранённую базу. `/run_agents` формирует и сохраняет отчёты 12 ролей без платных внешних запросов. Команды `/scan_wb` и `/scan_ozon` запускают только по одному один ограниченный категорийный запрос с предварительной проверкой квоты:
 ```bash
 docker compose --profile telegram up -d telegram
 ```
