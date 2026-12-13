@@ -43,11 +43,19 @@ python -m app.db.bootstrap
 Команда `python -m app.db.bootstrap` создаёт/обновляет схему через Alembic и синхронизирует десять marketplace listings из YAML. Повторный запуск безопасен и не обращается к MPSTATS, не отправляет Telegram-сообщения.
 
 ## Read-only API
-Локальный запуск:
+Перед запуском задай отдельный длинный случайный токен `API_ACCESS_TOKEN` в окружении. Не используй токен MPSTATS для доступа к панели и не коммить его в репозиторий.
+
+Локальный запуск (Linux/macOS):
 ```bash
+export API_ACCESS_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
 uvicorn app.api:app --host 127.0.0.1 --port 8000
 ```
-Документация API: `http://127.0.0.1:8000/docs`.
+Для Windows PowerShell:
+```powershell
+$env:API_ACCESS_TOKEN = python -c "import secrets; print(secrets.token_urlsafe(48))"
+uvicorn app.api:app --host 127.0.0.1 --port 8000
+```
+Документация API: `http://127.0.0.1:8000/docs`. В Swagger нажми **Authorize** и введи bearer-токен.
 
 Доступные GET endpoints:
 - `/health` — проверка процесса.
@@ -56,7 +64,7 @@ uvicorn app.api:app --host 127.0.0.1 --port 8000
 - `/api/v1/agents` — 12 ролей и их статусы.
 - `/api/v1/reports?limit=20&agent_id=...` — сохранённые отчёты.
 
-API только читает базу: он не запускает платные запросы MPSTATS, агентов и уведомления. До добавления авторизации нельзя публиковать его в открытый интернет; сейчас это локальный backend-фундамент для будущей панели.
+Все `/api/v1/*` endpoints требуют `Authorization: Bearer <API_ACCESS_TOKEN>`. Сравнение токена выполняется в constant time. Если переменная не задана, API закрывает доступ ответом 503 (fail closed). `/health` остаётся публичным и не раскрывает состояние базы. API только читает базу: он не запускает платные запросы MPSTATS, агентов и уведомления. Это базовая машинная авторизация; перед публичным пользовательским кабинетом дополнительно понадобятся пользовательские сессии, HTTPS и управление доступом.
 
 ## Сбор одного отчёта MPSTATS
 Команда по умолчанию работает в режиме предварительного просмотра и не делает сетевых запросов:
