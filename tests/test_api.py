@@ -1,13 +1,22 @@
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.api import app, get_session
-from app.db.models import Base, AgentReport, MetricSnapshot, TrackedProduct
+
+
+@pytest.fixture(autouse=True)
+def clear_overrides():
+    app.dependency_overrides.clear()
+    yield
+    app.dependency_overrides.clear()
 
 
 def _client_with_database():
+    from app.db.models import Base, AgentReport, MetricSnapshot, TrackedProduct
+
     engine = create_engine(
         "sqlite:///:memory:",
         connect_args={"check_same_thread": False},
@@ -20,19 +29,6 @@ def _client_with_database():
             yield session
 
     app.dependency_overrides[get_session] = override_session
-    return TestClient(app), engine
-
-
-def test_health_and_agent_registry_are_available_without_database():
-    client = TestClient(app)
-    assert client.get("/health").json()["status"] == "ok"
-    response = client.get("/api/v1/agents")
-    assert response.status_code == 200
-    assert len(response.json()) == 12
-
-
-def test_read_only_api_returns_products_status_and_saved_reports():
-    client, engine = _client_with_database()
     with Session(engine) as session:
         product = TrackedProduct(
             product_key="triad", name="Тройчатка", marketplace="wildberries",
@@ -50,12 +46,38 @@ def test_read_only_api_returns_products_status_and_saved_reports():
             body="Продажи: 10.", evidence={"status": "evidence_available"},
         ))
         session.commit()
+    return TestClient(app), engine
 
-    assert client.get("/api/v1/status").json()["snapshots"] == 1
-    products = client.get("/api/v1/products").json()
+
+def test_health_is_public_but_api_requires_token(monkeypatch):
+    monkeypatch.setenv("API_ACCESS_TOKEN", "test-secret")
+    client = TestClient(app)
+    assert client.get("/health").json()["status"] == "ok"
+    assert client.get("/api/v1/agents").status_code == 401
+    assert client.get("/api/v1/agents", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    response = client.get("/api/v1/agents", headers={"Authorization": "Bearer test-secret"})
+    assert response.status_code == 200
+    assert len(response.json()) == 12
+
+
+def test_api_fails_closed_when_token_is_not_configured(monkeypatch):
+    monkeypatch.delenv("API_ACCESS_TOKEN", raising=False)
+    client = TestClient(app)
+    assert client.get("/health").status_code == 200
+    response = client.get("/api/v1/agents")
+    assert response.status_code == 503
+    assert response.json()["detail"] == "API access token is not configured"
+
+
+def test_read_only_api_returns_products_status_and_saved_reports(monkeypatch):
+    monkeypatch.setenv("API_ACCESS_TOKEN", "test-secret")
+    client, engine = _client_with_database()
+    headers = {"Authorization": "Bearer test-secret"}
+
+    assert client.get("/api/v1/status", headers=headers).json()["snapshots"] == 1
+    products = client.get("/api/v1/products", headers=headers).json()
     assert len(products) == 1 and products[0]["sku"] == "1899518734"
-    reports = client.get("/api/v1/reports?agent_id=product_performance").json()
+    reports = client.get("/api/v1/reports?agent_id=product_performance", headers=headers).json()
     assert len(reports) == 1 and reports[0]["evidence"]["status"] == "evidence_available"
-    assert client.get("/api/v1/reports?limit=101").status_code == 422
-    app.dependency_overrides.clear()
+    assert client.get("/api/v1/reports?limit=101", headers=headers).status_code == 422
     engine.dispose()
