@@ -1,8 +1,6 @@
 name: Daily market scan
 
-# One-time controlled Troychatka and bounded category scan gates; exact commit messages prevent repeated paid requests.
-# Category scans are capped at 100 products by default and require an explicit one-time commit gate.
-# SKU contract probe remains strictly limited to Troychatka on WB and Ozon.
+# Manual MPSTATS actions are explicitly selected in workflow_dispatch; all category scans are quota-checked and bounded.
 on:
   workflow_dispatch:
     inputs:
@@ -14,10 +12,12 @@ on:
         options:
           - connectivity
           - probe_troychatka
+          - scan_wb_category
+          - scan_ozon_category
   pull_request:
     branches: [main]
   push:
-    branches: [main, feat/mpstats-ai-platform-foundation]
+    branches: [main]
   schedule:
     - cron: "15 3 * * *"
 
@@ -53,22 +53,22 @@ jobs:
           MPSTATS_API_TOKEN: ${{ secrets.MPSTATS_API_TOKEN }}
         run: python -m app.mpstats.cli
       - name: Probe exactly Troychatka on WB and Ozon
-        if: (github.event_name == 'workflow_dispatch' && inputs.mode == 'probe_troychatka') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/mpstats-ai-platform-foundation' && github.event.head_commit.message == 'Run one-time Troychatka MPSTATS probe')
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'probe_troychatka'
         env:
           MPSTATS_API_TOKEN: ${{ secrets.MPSTATS_API_TOKEN }}
         run: python -m app.mpstats.probe
       - name: Scan one bounded WB category
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/mpstats-ai-platform-foundation' && github.event.head_commit.message == 'Run one-time WB category scan'
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'scan_wb_category'
         env:
           MPSTATS_API_TOKEN: ${{ secrets.MPSTATS_API_TOKEN }}
         run: python -m app.intelligence.scan --marketplace wildberries --limit 100 --execute
       - name: Scan one bounded Ozon category
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/mpstats-ai-platform-foundation' && github.event.head_commit.message == 'Run one-time Ozon category scan'
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'scan_ozon_category'
         env:
           MPSTATS_API_TOKEN: ${{ secrets.MPSTATS_API_TOKEN }}
         run: python -m app.intelligence.scan --marketplace ozon --limit 100 --execute
       - name: Upload category scan results
-        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/feat/mpstats-ai-platform-foundation' && (github.event.head_commit.message == 'Run one-time WB category scan' || github.event.head_commit.message == 'Run one-time Ozon category scan')
+        if: always() && github.event_name == 'workflow_dispatch' && (inputs.mode == 'scan_wb_category' || inputs.mode == 'scan_ozon_category')
         uses: actions/upload-artifact@v4
         with:
           name: category-market-scan
@@ -92,7 +92,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - name: Upload Troychatka probe response
-        if: always() && ((github.event_name == 'workflow_dispatch' && inputs.mode == 'probe_troychatka') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/mpstats-ai-platform-foundation' && github.event.head_commit.message == 'Run one-time Troychatka MPSTATS probe'))
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.mode == 'probe_troychatka'
         uses: actions/upload-artifact@v4
         with:
           name: troychatka-mpstats-probe
