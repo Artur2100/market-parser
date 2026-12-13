@@ -1,6 +1,6 @@
 name: Daily market scan
 
-# One-time controlled Troychatka and bounded category scan gates; exact commit messages prevent repeated paid requests.
+# One-time controlled Troychatka and bounded category scan gates; exact commit messages prevent repeated paid requests.\n# Category scans are capped at 100 products by default and require an explicit one-time commit gate.
 on:
   workflow_dispatch:
     inputs:
