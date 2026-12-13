@@ -76,3 +76,13 @@ def test_429_retries_after_header():
     client = MPStatsClient(token="x", session=session, max_retries=1, sleep=sleeps.append)
     assert client.account_limits() == {"ok": True}
     assert sleeps == [3.0]
+
+
+def test_422_exposes_only_sanitized_validation_detail():
+    session = FakeSession([Response(status=422, payload={"detail": "invalid date range"})])
+    client = MPStatsClient(token="secret-token-must-not-leak", session=session, max_retries=0)
+    from app.mpstats.client import MPStatsAPIError
+    with pytest.raises(MPStatsAPIError) as exc:
+        client.sku_report("wb", "123", "full")
+    assert "invalid date range" in str(exc.value)
+    assert "secret-token" not in str(exc.value)
