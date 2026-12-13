@@ -1,11 +1,14 @@
 """Deterministic, evidence-first specialist agents and report orchestration."""
 from datetime import datetime, timezone
+import csv
+from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agents.registry import AGENTS
-from app.db.models import AgentReport, MetricSnapshot, TrackedProduct
+from app.db.models import AgentReport, MarketDataset, MetricSnapshot, TrackedProduct
+from app.intelligence.economics import UnitCost, calculate_unit_economics, missing_cost_fields
 
 
 NUMERIC_KEYS = ("sales", "revenue", "price", "stock", "rating", "reviews")
@@ -178,6 +181,95 @@ def _specialist_analysis(agent_id: str, evidence: list[dict]) -> dict:
     return {"status": "evidence_available", "metrics_summary": metrics_summary, "observations": observations, "recommendations": recommendations}
 
 
+def _market_agent_analysis(session: Session, agent_id: str) -> dict | None:
+    dataset_type = {
+        "competitor_intelligence": "competitors",
+        "market_research": "competitors",
+        "product_discovery": "product_discovery",
+    }.get(agent_id)
+    if dataset_type:
+        query = select(MarketDataset).where(
+            MarketDataset.dataset_type == dataset_type
+        ).order_by(MarketDataset.fetched_at.desc(), MarketDataset.id.desc())
+        rows = session.scalars(query).all()
+        latest = {}
+        for row in rows:
+            latest.setdefault(row.marketplace, row)
+        if not latest:
+            return {
+                "status": "insufficient_data", "metrics_summary": {},
+                "observations": [UNAVAILABLE_REASONS.get(agent_id, "Нет рыночных данных.")],
+                "recommendations": [],
+            }
+        observations, summary = [], {}
+        for market, dataset in latest.items():
+            payload = dataset.payload or {}
+            if agent_id == "product_discovery":
+                candidates = payload.get("opportunities", [])
+                summary[market] = {"candidate_count": len(candidates), "top_candidates": [
+                    {k: item.get(k) for k in ("sku", "name", "sales", "revenue", "opportunity_score", "margin_status")}
+                    for item in candidates[:10]
+                ]}
+                observations.append(f"{market}: найдено кандидатов вне собственного каталога — {len(candidates)}.")
+            else:
+                data = payload.get("summary", {})
+                summary[market] = data
+                observations.append(
+                    f"{market}: выборка {data.get('products_analyzed', 0)} карточек, "
+                    f"конкурентов {data.get('competitor_count', 0)}, "
+                    f"выручка выборки {data.get('market_revenue', 0)} ₽."
+                )
+        return {
+            "status": "evidence_available", "metrics_summary": summary,
+            "observations": observations,
+            "recommendations": ["Проверить карточки и экономику лидирующих конкурентов перед изменением ассортимента."]
+            if agent_id == "competitor_intelligence" else [],
+        }
+
+    if agent_id == "unit_economics":
+        cost_path = Path("config/unit_economics.csv")
+        costs = {}
+        if cost_path.exists():
+            with cost_path.open(encoding="utf-8-sig", newline="") as stream:
+                for row in csv.DictReader(stream):
+                    key = (row.get("product_key"), row.get("marketplace"))
+                    costs[key] = row
+        results, missing = {}, []
+        for snapshot, product in _latest_snapshots(session):
+            if product_key and product.product_key != product_key:
+                continue
+            metrics = _extract_metrics(snapshot)
+            price = metrics.get("price")
+            if price is None:
+                continue
+            row = costs.get((product.product_key, product.marketplace), {})
+            values = {}
+            for field in ("unit_cost_rub", "commission_percent", "tax_percent",
+                          "logistics_rub", "packaging_rub", "other_costs_rub", "advertising_rub"):
+                raw = row.get(field)
+                values[field] = float(raw) if raw not in (None, "") else None
+            absent = missing_cost_fields(values)
+            identity = f"{product.product_key}/{product.marketplace}"
+            if absent:
+                missing.append({"listing": identity, "fields": absent})
+                continue
+            values = {key: (0.0 if value is None else value) for key, value in values.items()}
+            results[identity] = calculate_unit_economics(price, UnitCost(**values))
+        if not results:
+            return {
+                "status": "insufficient_data", "metrics_summary": {"calculated_listings": 0, "missing_costs": missing},
+                "observations": ["Маржинальность не рассчитана: заполните себестоимость, комиссию и налог в config/unit_economics.csv."],
+                "recommendations": [],
+            }
+        return {
+            "status": "evidence_available", "metrics_summary": {"unit_economics": results, "missing_costs": missing},
+            "observations": [f"Рассчитан вклад после указанных расходов для карточек: {len(results)}.",
+                             "Это не чистая прибыль, если не внесены все фактические расходы."],
+            "recommendations": [],
+        }
+    return None
+
+
 def build_agent_report(session: Session, agent_id: str, *, product_key: str | None = None) -> dict:
     """Build a specialist report from stored snapshots; no API or LLM calls."""
     agent = AGENTS.get(agent_id)
@@ -185,7 +277,8 @@ def build_agent_report(session: Session, agent_id: str, *, product_key: str | No
         raise ValueError(f"Unknown or disabled agent: {agent_id}")
 
     evidence = _collect_evidence(_latest_snapshots(session, product_key))
-    analysis = _chief_analysis(session, product_key) if agent_id == "chief_analyst" else _specialist_analysis(agent_id, evidence)
+    market_analysis = _market_agent_analysis(session, agent_id)
+    analysis = _chief_analysis(session, product_key) if agent_id == "chief_analyst" else (market_analysis or _specialist_analysis(agent_id, evidence))
     body = "\n".join(analysis["observations"]) or "Недостаточно подтверждённых данных для содержательного вывода."
 
     return {
