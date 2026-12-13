@@ -185,6 +185,9 @@ def _market_agent_analysis(session: Session, agent_id: str, product_key: str | N
     dataset_type = {
         "competitor_intelligence": "competitors",
         "market_research": "competitors",
+        "seo_keywords": "competitors",
+        "promotion": "competitors",
+        "pricing": "competitors",
         "product_discovery": "product_discovery",
     }.get(agent_id)
     if dataset_type:
@@ -213,12 +216,72 @@ def _market_agent_analysis(session: Session, agent_id: str, product_key: str | N
                 observations.append(f"{market}: найдено кандидатов вне собственного каталога — {len(candidates)}.")
             else:
                 data = payload.get("summary", {})
+                raw_rows = payload.get("rows", [])
                 summary[market] = data
-                observations.append(
-                    f"{market}: выборка {data.get('products_analyzed', 0)} карточек, "
-                    f"конкурентов {data.get('competitor_count', 0)}, "
-                    f"выручка выборки {data.get('market_revenue', 0)} ₽."
-                )
+                if agent_id == "market_research":
+                    prices = [row.get("final_price") for row in raw_rows if isinstance(row.get("final_price"), (int, float)) and row.get("final_price") > 0]
+                    top_sales = sorted(
+                        [{"name": row.get("name"), "sales": row.get("sales", 0), "revenue": row.get("revenue", 0)}
+                         for row in raw_rows if isinstance(row.get("sales"), (int, float))],
+                        key=lambda item: item["revenue"] or 0, reverse=True
+                    )[:10]
+                    summary[market] = {
+                        "products_in_sample": len(raw_rows),
+                        "market_sales": data.get("market_sales"),
+                        "market_revenue": data.get("market_revenue"),
+                        "average_price": round(sum(prices) / len(prices), 2) if prices else None,
+                        "top_products_by_revenue": top_sales,
+                    }
+                    observations.append(
+                        f"{market}: в выборке {len(raw_rows)} карточек; продажи {data.get('market_sales', 0)}, "
+                        f"выручка {data.get('market_revenue', 0)} ₽."
+                    )
+                elif agent_id == "seo_keywords":
+                    fields = ("search_words_count", "search_visibility", "search_position_avg", "search_organic_position_avg")
+                    values = {
+                        field: [row[field] for row in raw_rows if isinstance(row.get(field), (int, float))]
+                        for field in fields
+                    }
+                    summary[market] = {
+                        field: {
+                            "count": len(items),
+                            "average": round(sum(items) / len(items), 2) if items else None,
+                            "max": max(items) if items else None,
+                        } for field, items in values.items()
+                    }
+                    observations.append(
+                        f"{market}: SEO-сигналы по {len(values['search_words_count'])} карточкам; "
+                        "фактические поисковые фразы и их частотность в этой выборке не предоставлены."
+                    )
+                elif agent_id == "promotion":
+                    ads = [row for row in raw_rows if isinstance(row.get("search_words_in_ad"), (int, float))]
+                    promoted = sum(1 for row in raw_rows if row.get("ext_advertising") in (1, True))
+                    summary[market] = {
+                        "cards_with_ad_keywords": len(ads),
+                        "cards_with_external_ad_signal": promoted,
+                        "average_ad_keyword_count": round(sum(row["search_words_in_ad"] for row in ads) / len(ads), 2) if ads else None,
+                        "average_search_ad_position": round(sum(row["search_ad_position_avg"] for row in raw_rows if isinstance(row.get("search_ad_position_avg"), (int, float))) / max(1, sum(1 for row in raw_rows if isinstance(row.get("search_ad_position_avg"), (int, float)))), 2) if any(isinstance(row.get("search_ad_position_avg"), (int, float)) for row in raw_rows) else None,
+                    }
+                    observations.append(
+                        f"{market}: рекламные сигналы обнаружены у {promoted} из {len(raw_rows)} карточек; "
+                        "расходы, показы, клики и ROAS в этой выборке отсутствуют."
+                    )
+                elif agent_id == "pricing":
+                    prices = [row.get("final_price") for row in raw_rows if isinstance(row.get("final_price"), (int, float)) and row.get("final_price") > 0]
+                    prices.sort()
+                    if prices:
+                        mid = len(prices) // 2
+                        median = prices[mid] if len(prices) % 2 else (prices[mid - 1] + prices[mid]) / 2
+                        summary[market] = {"competitor_price_count": len(prices), "competitor_median_price": round(median, 2), "competitor_min_price": min(prices), "competitor_max_price": max(prices)}
+                    observations.append(
+                        f"{market}: медиана цен выборки конкурентов {summary.get(market, {}).get('competitor_median_price', 'н/д')} ₽."
+                    )
+                else:
+                    observations.append(
+                        f"{market}: выборка {data.get('products_analyzed', 0)} карточек, "
+                        f"конкурентов {data.get('competitor_count', 0)}, "
+                        f"выручка выборки {data.get('market_revenue', 0)} ₽."
+                    )
         return {
             "status": "evidence_available", "metrics_summary": summary,
             "observations": observations,
