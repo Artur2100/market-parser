@@ -104,6 +104,7 @@ def run_category_scan(*, marketplace: str, execute: bool = False,
         rows, tracked_skus=_tracked_skus(), own_seller_names=own_names,
         cost_by_sku=_costs(),
         excluded_keywords=set(category.get("excluded_product_keywords", [])),
+        relevant_keywords=set(category.get("relevant_product_keywords", [])),
     )
     output = {
         **details,
