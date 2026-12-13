@@ -5,6 +5,7 @@
 Docker Compose запускает:
 - PostgreSQL 16 с постоянным Docker volume.
 - FastAPI и веб-панель `/dashboard`.
+- Опциональный owner-only Telegram-бот с командами чтения статуса, каталога, агентов, отчётов, конкурентов и Product Hunter.
 - Проверку доступности контейнера через `/health`.
 - Автоматическое применение Alembic migrations и синхронизацию 10 listings при старте приложения.
 
@@ -81,3 +82,19 @@ docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > b
 - `API_ACCESS_TOKEN` остаётся дополнительным вторым уровнем защиты даже внутри приватной сети.
 - Не запускай массовый MPSTATS ingestion до успешной проверки одного SKU-отчёта WB и одного Ozon для Тройчатки.
 - При деплое из feature branch не переключайся на `main`: изменения пока не включены в основную ветку проекта.
+
+
+## Личный Telegram-бот
+
+Заполни `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID` в серверном `.env`. Бот сверяет chat ID до открытия базы: все остальные чаты игнорируются. Команды `/status`, `/products`, `/agents`, `/reports`, `/competitors`, `/opportunities` только читают сохранённые данные и не вызывают MPSTATS.
+
+Запуск отдельного сервиса:
+```bash
+docker compose --profile telegram up -d telegram
+docker compose logs --tail=100 telegram
+```
+Остановка:
+```bash
+docker compose stop telegram
+```
+Токен бота хранится только в серверном `.env`, не в репозитории и не в переписке.
