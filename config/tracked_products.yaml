@@ -1,25 +1,27 @@
-# Add marketplace SKU IDs from your seller cards.
-# Leave sku empty until the exact numeric ID is confirmed; no guessed IDs.
+# Product IDs extracted from the brand website repository:
+# WB IDs are taken from the numeric catalog path in each Wildberries URL.
+# Ozon links in content/products.json are short links; numeric product IDs
+# could not be resolved from the current source, so they remain blank.
 products:
   - key: nettle
     name: "Крапива"
-    wildberries_sku: ""
+    wildberries_sku: "1902946232"
     ozon_sku: ""
   - key: triad
     name: "Тройчатка"
-    wildberries_sku: ""
+    wildberries_sku: "1899518734"
     ozon_sku: ""
   - key: aspen_bark
     name: "Кора осины молотая"
-    wildberries_sku: ""
+    wildberries_sku: "1908571731"
     ozon_sku: ""
   - key: tansy
     name: "Пижма"
-    wildberries_sku: ""
+    wildberries_sku: "1908340371"
     ozon_sku: ""
   - key: birch_chaga
     name: "Чага берёзовая"
-    wildberries_sku: ""
+    wildberries_sku: "1908887586"
     ozon_sku: ""
   - key: milk_thistle
     name: "Расторопша"
