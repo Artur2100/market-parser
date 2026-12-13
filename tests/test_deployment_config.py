@@ -13,7 +13,7 @@ def test_compose_keeps_database_private_and_api_bound_to_localhost():
     config = yaml.safe_load((ROOT / "docker-compose.yml").read_text())
     assert "ports" not in config["services"]["db"]
     assert config["services"]["api"]["ports"] == ["${API_BIND:-127.0.0.1}:8000:8000"]
-    assert "condition: service_healthy" in str(config["services"]["api"]["depends_on"])
+    assert config["services"]["api"]["depends_on"]["db"]["condition"] == "service_healthy"
     assert "postgres_data" in config["volumes"]
 
 
