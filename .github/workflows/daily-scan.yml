@@ -2,6 +2,15 @@ name: Daily market scan
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "Choose a safe manual action"
+        required: true
+        type: choice
+        default: connectivity
+        options:
+          - connectivity
+          - probe_troychatka
   pull_request:
     branches: [main]
   push:
@@ -29,10 +38,15 @@ jobs:
       - name: Run unit tests
         run: pytest -q
       - name: Check MPSTATS API connection
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'connectivity'
         env:
           MPSTATS_API_TOKEN: ${{ secrets.MPSTATS_API_TOKEN }}
         run: python -m app.mpstats.cli
+      - name: Probe exactly Troychatka on WB and Ozon
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'probe_troychatka'
+        env:
+          MPSTATS_API_TOKEN: ${{ secrets.MPSTATS_API_TOKEN }}
+        run: python -m app.mpstats.probe
       - name: Run scan and notify Telegram
         if: github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch'
         env:
@@ -49,3 +63,11 @@ jobs:
             data/run_summary.json
           if-no-files-found: warn
           retention-days: 14
+      - name: Upload Troychatka probe response
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.mode == 'probe_troychatka'
+        uses: actions/upload-artifact@v4
+        with:
+          name: troychatka-mpstats-probe
+          path: data/mpstats_probe.json
+          if-no-files-found: warn
+          retention-days: 7
