@@ -40,7 +40,7 @@ def _tracked_skus(path="config/tracked_products.yaml"):
     return skus
 
 
-def _costs(path="config/unit_economics.csv"):
+def _costs(path="config/product_sourcing_costs.csv"):
     result = {}
     file = Path(path)
     if not file.exists():
