@@ -175,3 +175,16 @@ def test_product_performance_compares_only_api_reported_previous_period():
         report = build_agent_report(session, "product_performance", product_key="triad")
         assert any("Продажи: +708.7%" in item for item in report["analysis"]["observations"])
         assert any("Выручка: +607.9%" in item for item in report["analysis"]["observations"])
+
+
+def test_inventory_agent_estimates_stock_coverage_from_report_daily_sales():
+    engine, session = _session_with_snapshot()
+    with session:
+        product = session.scalar(select(TrackedProduct).where(TrackedProduct.product_key == "triad"))
+        snapshot = session.scalar(select(MetricSnapshot))
+        snapshot.payload = {"normalized": {"metrics": {
+            "sales": 186, "stock": 89, "sales_avg_per_day": 6,
+        }}}
+        session.flush()
+        report = build_agent_report(session, "inventory", product_key="triad")
+        assert any("14.8 дней" in item for item in report["analysis"]["observations"])
