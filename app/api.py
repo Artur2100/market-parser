@@ -7,8 +7,10 @@ import os
 import secrets
 from datetime import timezone
 from functools import lru_cache
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -60,6 +62,11 @@ def _iso(value):
     if value.tzinfo is None:
         value = value.replace(tzinfo=timezone.utc)
     return value.isoformat()
+
+
+@app.get("/dashboard", include_in_schema=False)
+def dashboard():
+    return FileResponse(Path(__file__).with_name("dashboard.html"))
 
 
 @app.get("/health")
