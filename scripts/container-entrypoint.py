@@ -3,7 +3,6 @@
 No MPSTATS calls or Telegram messages are sent during startup.
 """
 import os
-import secrets
 import sys
 
 if not os.getenv("API_ACCESS_TOKEN", "").strip():
