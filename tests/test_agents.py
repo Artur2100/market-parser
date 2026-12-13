@@ -1,7 +1,7 @@
 from sqlalchemy import create_engine, select, func
 from sqlalchemy.orm import Session
 
-from app.db.models import Base, AgentReport, MetricSnapshot, TrackedProduct
+from app.db.models import Base, AgentReport, MarketDataset, MetricSnapshot, TrackedProduct
 from app.agents.registry import AGENTS
 from app.agents.engine import build_agent_report, run_enabled_agents
 
@@ -86,3 +86,28 @@ def test_agents_store_analysis_and_run_all_enabled_roles():
         assert session.scalar(select(func.count()).select_from(AgentReport)) == 12
         saved = session.scalar(select(AgentReport).where(AgentReport.agent_id == "pricing"))
         assert saved.evidence["analysis"]["status"] == "evidence_available"
+
+
+def test_market_specialists_use_saved_competitor_and_discovery_datasets():
+    engine, session = _session_with_snapshot()
+    with session:
+        session.add(MarketDataset(
+            marketplace="wildberries", dataset_type="competitors",
+            category_ref="1508",
+            payload={"summary": {"products_analyzed": 100, "competitor_count": 24, "market_revenue": 500000}},
+        ))
+        session.add(MarketDataset(
+            marketplace="wildberries", dataset_type="product_discovery",
+            category_ref="1508",
+            payload={"opportunities": [
+                {"sku": "9001", "name": "Новый товар", "sales": 50,
+                 "revenue": 25000, "opportunity_score": 88, "margin_status": "not_calculated"}
+            ]},
+        ))
+        session.flush()
+        competitors = build_agent_report(session, "competitor_intelligence")
+        assert competitors["status"] == "evidence_available"
+        assert any("конкурентов 24" in item for item in competitors["analysis"]["observations"])
+        discovery = build_agent_report(session, "product_discovery")
+        assert discovery["status"] == "evidence_available"
+        assert discovery["analysis"]["metrics_summary"]["wildberries"]["candidate_count"] == 1
