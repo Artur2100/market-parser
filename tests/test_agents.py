@@ -6,6 +6,28 @@ from app.agents.registry import AGENTS
 from app.agents.engine import build_agent_report, run_enabled_agents
 
 
+def _session_with_snapshot():
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    session = Session(engine)
+    product = TrackedProduct(
+        product_key="triad", name="Тройчатка", marketplace="wildberries",
+        sku="1899518734", product_url="https://example.test/triad",
+    )
+    session.add(product)
+    session.flush()
+    session.add(MetricSnapshot(
+        product_id=product.id, source="wildberries", report_name="full",
+        period_start="2026-11-01", period_end="2026-12-01",
+        payload={"normalized": {"record_count": 1, "metrics": {
+            "sales": 12, "revenue": 3500, "price": 490, "stock": 35,
+            "rating": 4.8, "reviews": 21, "unmapped": 999,
+        }}},
+    ))
+    session.flush()
+    return engine, session
+
+
 def test_registry_contains_exactly_twelve_unique_agents():
     assert len(AGENTS) == 12
     assert len(set(AGENTS)) == 12
@@ -22,29 +44,34 @@ def test_agent_reports_insufficient_data_without_inventing_metrics():
         assert report["recommendations"] == []
 
 
-def test_agents_store_snapshot_evidence_and_run_all_enabled_roles():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    with Session(engine) as session:
-        product = TrackedProduct(
-            product_key="triad", name="Тройчатка", marketplace="wildberries",
-            sku="1899518734", product_url="https://example.test/triad",
-        )
-        session.add(product)
-        session.flush()
-        session.add(MetricSnapshot(
-            product_id=product.id, source="wildberries", report_name="full",
-            period_start="2026-11-01", period_end="2026-12-01",
-            payload={"normalized": {"metrics": {"sales": 12, "revenue": 3500, "unmapped": 999}}},
-        ))
-        session.flush()
-        report = build_agent_report(session, "product_performance", product_key="triad")
-        assert report["status"] == "evidence_available"
-        metrics = report["evidence"]["snapshots"][0]["metrics"]
-        assert metrics == {"sales": 12, "revenue": 3500}
-        assert "unmapped" not in metrics
+def test_specialists_only_analyze_fields_supported_by_snapshots():
+    engine, session = _session_with_snapshot()
+    with session:
+        performance = build_agent_report(session, "product_performance", product_key="triad")
+        assert performance["status"] == "evidence_available"
+        assert performance["analysis"]["metrics_summary"]["sales"]["latest"] == 12
+        assert "unmapped" not in performance["evidence"]["snapshots"][0]["metrics"]
 
+        pricing = build_agent_report(session, "pricing", product_key="triad")
+        assert pricing["analysis"]["metrics_summary"]["price_by_marketplace"]["wildberries"]["latest"] == 490
+
+        inventory = build_agent_report(session, "inventory", product_key="triad")
+        assert any("остаток" in item for item in inventory["analysis"]["observations"])
+
+        reviews = build_agent_report(session, "reviews", product_key="triad")
+        assert any("Тексты отзывов не загружены" in item for item in reviews["analysis"]["observations"])
+
+        seo = build_agent_report(session, "seo_keywords", product_key="triad")
+        assert seo["status"] == "insufficient_data"
+        assert seo["recommendations"] == []
+
+
+def test_agents_store_analysis_and_run_all_enabled_roles():
+    engine, session = _session_with_snapshot()
+    with session:
         reports = run_enabled_agents(session, product_key="triad")
         session.commit()
         assert len(reports) == 12
         assert session.scalar(select(func.count()).select_from(AgentReport)) == 12
+        saved = session.scalar(select(AgentReport).where(AgentReport.agent_id == "pricing"))
+        assert saved.evidence["analysis"]["status"] == "evidence_available"
