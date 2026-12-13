@@ -75,6 +75,8 @@ def test_read_only_api_returns_products_status_and_saved_reports(monkeypatch):
     headers = {"Authorization": "Bearer test-secret"}
 
     assert client.get("/api/v1/status", headers=headers).json()["snapshots"] == 1
+    metrics = client.get("/api/v1/metrics?product_key=triad", headers=headers).json()
+    assert len(metrics) == 1 and metrics[0]["metrics"]["sales"] == 10
     products = client.get("/api/v1/products", headers=headers).json()
     assert len(products) == 1 and products[0]["sku"] == "1899518734"
     reports = client.get("/api/v1/reports?agent_id=product_performance", headers=headers).json()
