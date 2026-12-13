@@ -71,6 +71,45 @@ class MPStatsClient:
         """Return account API quota; one API call consumes plan quota."""
         return self.request("GET", "user/report_api_limit")
 
+    def category_products(
+        self, marketplace: str, category: str | int, *,
+        d1: date | str, d2: date | str, limit: int = 100,
+        fbs: int = 0,
+    ):
+        """Fetch a bounded product list from one known category/subject.
+
+        This method does not run automatically: callers must explicitly invoke it.
+        WB expects a numeric subject id; Ozon expects the full category path.
+        """
+        market = marketplace.strip().lower()
+        if market not in {"wildberries", "wb", "ozon", "oz"}:
+            raise ValueError("marketplace must be Wildberries/WB or Ozon")
+        if not 1 <= int(limit) <= 5000:
+            raise ValueError("limit must be between 1 and 5000")
+        if fbs not in (0, 1):
+            raise ValueError("fbs must be 0 or 1")
+        start, end = _date_string(d1), _date_string(d2)
+        if start > end:
+            raise ValueError("d1 must be on or before d2")
+        if market in {"wildberries", "wb"}:
+            if not str(category).isdigit():
+                raise ValueError("Wildberries category must be a numeric subject id")
+            path = "analytics/v1/wb/subject/items"
+            params = {"d1": start, "d2": end, "path": str(category), "fbs": fbs}
+        else:
+            category_path = str(category).strip()
+            if not category_path:
+                raise ValueError("Ozon category path must not be empty")
+            path = "analytics/v1/oz/category/items"
+            params = {"d1": start, "d2": end, "path": category_path, "fbs": fbs}
+        body = {
+            "startRow": 0,
+            "endRow": int(limit),
+            "filterModel": {},
+            "sortModel": [{"colId": "revenue", "sort": "desc"}],
+        }
+        return self.request("POST", path, params=params, json=body)
+
     def sku_report(self, marketplace: str, sku: str | int, report: str, *,
                    d1: date | str | None = None, d2: date | str | None = None,
                    fbs: int | None = None, point_date: date | str | None = None):
