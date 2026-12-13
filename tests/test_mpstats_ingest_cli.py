@@ -89,3 +89,36 @@ def test_ingest_rejects_untracked_product_without_api_call(tmp_path, monkeypatch
         assert "No tracked listing" in str(exc)
     else:
         raise AssertionError("unknown product must be rejected")
+
+
+def test_api_failure_marks_ingestion_run_failed_without_saving_report(tmp_path, monkeypatch):
+    from app.mpstats.client import MPStatsAPIError
+
+    url = _prepared_db(tmp_path, monkeypatch)
+
+    class FailingClient:
+        def __init__(self):
+            pass
+
+        def sku_report(self, *args, **kwargs):
+            raise MPStatsAPIError(403, "authentication or plan access denied")
+
+    monkeypatch.setattr(ingest, "MPStatsClient", FailingClient)
+    try:
+        ingest.run_ingestion(
+            product_key="triad", marketplace="wildberries", execute=True
+        )
+    except MPStatsAPIError:
+        pass
+    else:
+        raise AssertionError("API error must propagate to the caller")
+
+    engine = create_engine(url)
+    try:
+        with Session(engine) as session:
+            assert session.scalar(select(func.count()).select_from(MetricSnapshot)) == 0
+            run = session.scalar(select(IngestionRun))
+            assert run.status == "failed"
+            assert run.error_message == "Ingestion failed (MPStatsAPIError)"
+    finally:
+        engine.dispose()
