@@ -57,3 +57,28 @@ def test_telegram_status_and_unknown_commands():
         assert "/help" in unknown[1]
     finally:
         engine.dispose()
+
+
+def test_telegram_scan_commands_require_owner_and_trigger_one_bounded_scan(monkeypatch):
+    from app.intelligence import scan
+    calls = []
+    def fake_scan(**kwargs):
+        calls.append(kwargs)
+        return {"rows_received": 100, "competitor_count": 12, "opportunity_count": 40}
+    monkeypatch.setattr(scan, "run_category_scan", fake_scan)
+    update = {"message": {"chat": {"id": 123}, "text": "/scan_wb"}}
+    result = handle_command(update, "123")
+    assert result[0] == 123
+    assert "Карточек: 100" in result[1]
+    assert calls == [{"marketplace": "wildberries", "execute": True, "limit": 100}]
+
+
+def test_telegram_ozon_scan_command_uses_ozon_marketplace(monkeypatch):
+    from app.intelligence import scan
+    calls = []
+    monkeypatch.setattr(scan, "run_category_scan", lambda **kwargs: calls.append(kwargs) or {
+        "rows_received": 100, "competitor_count": 20, "opportunity_count": 30
+    })
+    update = {"message": {"chat": {"id": 123}, "text": "/scan_ozon"}}
+    handle_command(update, "123")
+    assert calls == [{"marketplace": "ozon", "execute": True, "limit": 100}]
