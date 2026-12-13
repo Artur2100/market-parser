@@ -103,6 +103,7 @@ def run_category_scan(*, marketplace: str, execute: bool = False,
     opportunities = discover_product_opportunities(
         rows, tracked_skus=_tracked_skus(), own_seller_names=own_names,
         cost_by_sku=_costs(),
+        excluded_keywords=set(category.get("excluded_product_keywords", [])),
     )
     output = {
         **details,
@@ -145,6 +146,7 @@ def run_category_scan(*, marketplace: str, execute: bool = False,
     return {
         "status": "success", **details, "rows_received": len(rows),
         "competitor_count": competitor_summary["competitor_count"],
+        "own_products_in_sample": competitor_summary["own_products_in_sample"],
         "opportunity_count": len(opportunities),
     }
 
