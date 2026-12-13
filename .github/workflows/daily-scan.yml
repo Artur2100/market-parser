@@ -37,6 +37,13 @@ jobs:
         run: pip install -r requirements.txt
       - name: Run unit tests
         run: pytest -q
+      - name: Validate Docker Compose configuration
+        env:
+          POSTGRES_PASSWORD: ci-only-not-a-real-secret
+          API_ACCESS_TOKEN: ci-only-token-not-for-production-123456
+        run: docker compose config --quiet
+      - name: Build API container image
+        run: docker build --tag market-parser-api:ci .
       - name: Check MPSTATS API connection
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'connectivity'
         env:
