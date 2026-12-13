@@ -58,13 +58,14 @@ def test_product_hunter_excludes_tracked_and_own_products_and_marks_margin_unkno
 
 def test_product_hunter_calculates_margin_only_when_costs_complete():
     result = discover_product_opportunities(
-        [{"id": 21, "name": "Opportunity", "sales": 10, "revenue": 5000, "final_price": 500}],
+        [{"id": 21, "name": "Opportunity", "url": "https://example.test/21", "sales": 10, "revenue": 5000, "final_price": 500}],
         tracked_skus=set(),
         cost_by_sku={"21": {
             "unit_cost_rub": 100, "commission_percent": 20, "tax_percent": 6,
             "logistics_rub": 50,
         }},
     )
+    assert result[0]["url"] == "https://example.test/21"
     assert result[0]["margin_status"] == "calculated_from_supplied_costs"
     assert result[0]["unit_economics"]["contribution_rub"] == 220
 
