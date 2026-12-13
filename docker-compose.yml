@@ -45,6 +45,7 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-market_parser}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-market_parser}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      MPSTATS_API_TOKEN: ${MPSTATS_API_TOKEN:-}
     depends_on:
       api:
         condition: service_healthy
