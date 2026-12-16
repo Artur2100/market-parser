@@ -4,6 +4,10 @@ No MPSTATS calls or Telegram messages are sent during startup.
 """
 import os
 import sys
+from pathlib import Path
+
+# Running a script from /app/scripts puts that directory on sys.path, not /app.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 if not os.getenv("API_ACCESS_TOKEN", "").strip():
     print("API_ACCESS_TOKEN is required; refusing to start.", file=sys.stderr)
